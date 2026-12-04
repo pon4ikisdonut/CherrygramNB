@@ -11,8 +11,11 @@ package uz.unnarsx.cherrygram.chats.ui;
 
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.Canvas;
 import android.os.Build;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.widget.LinearLayout;
 
 import org.telegram.messenger.BaseController;
@@ -51,10 +54,23 @@ public class MessageMenuHelper extends BaseController {
     }
 
     public View hiddenMessageView;
+    public static final int LONG_PRESS_DURATION = 400;
+
     public void createMenu(
             ChatActivity chatActivity,
             View view,
             ChatActivity.ChatActivityFragmentView contentView,
+            ChatScrimPopupContainerLayout scrimPopupContainerLayout,
+            ReactionsContainerLayout reactionsLayout,
+            MessageObject messageObject,
+            ActionBarPopupWindow.ActionBarPopupWindowLayout popupWindowLayout
+    ) {
+
+    }
+
+    public void createMenu(
+            ChatActivity chatActivity,
+            View view,
             ChatScrimPopupContainerLayout scrimPopupContainerLayout,
             ReactionsContainerLayout reactionsLayout,
             MessageObject messageObject,
@@ -70,8 +86,7 @@ public class MessageMenuHelper extends BaseController {
     public void checkBlur(Activity activity, boolean enable, boolean hideStatusBar, float windowBlurRadius, float windowDimAlpha) {
         if (activity == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
 
-        WindowBlurHelper blurHelper = new WindowBlurHelper();
-        blurHelper.setWindowBlur(activity, enable, hideStatusBar, windowBlurRadius, windowDimAlpha);
+        WindowBlurHelper.setWindowBlur(activity, enable, hideStatusBar, windowBlurRadius, windowDimAlpha);
     }
 
     public void hideMessageView(
@@ -81,6 +96,18 @@ public class MessageMenuHelper extends BaseController {
             MessageObject messageObjectToReset,
             Activity parentActivity,
             boolean hide
+    ) {
+
+    }
+
+    public void hideMessageView(
+            View originalCell,
+            ChatActivity chatActivity,
+            ChatActivity.ChatActivityAdapter chatAdapter,
+            MessageObject messageObjectToReset,
+            Activity parentActivity,
+            boolean hide,
+            boolean animated
     ) {
 
     }
@@ -153,6 +180,52 @@ public class MessageMenuHelper extends BaseController {
 
     public boolean showGap() {
         return true;
+    }
+
+    public int getLongPressDuration() {
+        return ViewConfiguration.getLongPressTimeout();
+    }
+
+    public void activatePress(View view) {
+
+    }
+
+    public void releasePress(View view) {
+
+    }
+
+    public void setMessagePressed(View view, boolean pressed) {
+
+    }
+
+    public void applyPressScale(Canvas canvas, View view) {
+
+    }
+
+    public boolean onChatListTouchEvent(MotionEvent ev) {
+        return false;
+    }
+
+    public boolean takeChatListCancel() {
+        return false;
+    }
+
+    public void drawCopyInChat(Canvas canvas, View view) {
+
+    }
+
+    public static boolean isMenuOnRight(View view, MessageObject messageObject) {
+        return false;
+    }
+
+    public long getCloseAnimationDuration() {
+        return 200L;
+    }
+
+    public void runAfterMenuClosed(Runnable runnable) {
+        if (runnable != null) {
+            runnable.run();
+        }
     }
 
 }

@@ -11,11 +11,13 @@ package uz.unnarsx.cherrygram.camera;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.util.Range;
 import android.view.WindowManager;
 
 import androidx.annotation.IntDef;
 import androidx.annotation.NonNull;
 import androidx.annotation.RestrictTo;
+import androidx.camera.core.CameraInfo;
 import androidx.camera.core.MeteringPointFactory;
 import androidx.camera.core.Preview;
 import androidx.camera.lifecycle.ProcessCameraProvider;
@@ -255,6 +257,19 @@ public class CameraXController {
     public int getDisplayOrientation() {
         WindowManager mgr = (WindowManager) ApplicationLoader.applicationContext.getSystemService(Context.WINDOW_SERVICE);
         return mgr.getDefaultDisplay().getRotation();
+    }
+
+    public interface LensSwitchListener {
+        void onLensSwitchStarted(boolean ultraWide);
+        void onLensSettled();
+    }
+
+    public void addLensSwitchListener(LensSwitchListener listener) {
+
+    }
+
+    public static Range<Float> getZoomRatioRange(CameraInfo info) {
+        return null;
     }
 
     @IntDef({CAMERA_NONE, CAMERA_AUTO, CAMERA_HDR, CAMERA_NIGHT})

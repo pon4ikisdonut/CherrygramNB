@@ -24050,6 +24050,147 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.shouldHideUnderSpoiler(currentMessageObject)) {
             return false;
         }
+        if (isCompactIn()) {
+            return false;
+        }
+        return needDrawAvatarIgnoringCompact();
+    }
+
+    private Paint compactScrimPaint;
+
+    private static final int COMPACT_SCRIM_PADDING = 8;
+
+    /**
+     * Compact incoming messages have no bubble: under the message menu's dim, give them a card in the chat background
+     * color around their content and time. Drawn by the parent.
+     */
+    public void drawCompactScrimBackground(Canvas canvas, float alpha) {
+        if (!isCompactLayout() || currentMessageObject == null || alpha <= 0) {
+            return;
+        }
+        if (compactScrimPaint == null) {
+            compactScrimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        }
+        float right = getCompactLeft();
+        if (currentMessageObject.textLayoutBlocks != null && !currentMessageObject.textLayoutBlocks.isEmpty()) {
+            right = Math.max(right, textX + currentMessageObject.textWidth);
+        }
+        if (captionLayout != null) {
+            right = Math.max(right, captionX + captionLayout.textWidth);
+        }
+        if (drawPhotoImage && photoImage.getVisible()) {
+            right = Math.max(right, photoImage.getImageX2());
+        }
+        if (drawNameLayout && nameLayout != null) {
+            right = Math.max(right, getCompactLeft() + nameWidth);
+        }
+        if (drawCompactForward && compactForwardRow != null) {
+            right = Math.max(right, compactForwardRow.bounds.right);
+        }
+        if (drawCompactReply && compactReplyRow != null) {
+            right = Math.max(right, compactReplyRow.bounds.right);
+        }
+        if (!reactionsLayoutInBubble.isEmpty && !reactionsLayoutInBubble.isSmall) {
+            right = Math.max(right, reactionsLayoutInBubble.x + reactionsLayoutInBubble.width);
+        }
+        if (currentMessageObject.type != MessageObject.TYPE_TEXT && !drawPhotoImage) {
+            // documents, audio, polls and others lay out within the (invisible) bubble
+            right = Math.max(right, getBackgroundDrawableRight() - dp(10));
+        }
+        if (timeLayout != null) {
+            right = Math.max(right, timeX + timeWidth);
+        }
+
+        final float pad = dp(COMPACT_SCRIM_PADDING);
+        final float bottom = getMeasuredHeight() - dp(2);
+        AndroidUtilities.rectTmp.set(pad, getPaddingTop() + dp(2), Math.min(right + pad, getMeasuredWidth() - pad), bottom);
+        compactScrimPaint.setColor(getThemedColor(Theme.key_chat_compact_background));
+        // follows the dim, so the card fades with the menu instead of popping
+        compactScrimPaint.setAlpha((int) (compactScrimPaint.getAlpha() * alpha));
+        final float radius = dp(SharedConfig.bubbleRadius);
+        canvas.drawRoundRect(AndroidUtilities.rectTmp, radius, radius, compactScrimPaint);
+    }
+
+    boolean isCompactLayout() {
+        return isCompactIn();
+    }
+
+    // side buttons sit next to an opened round video transcription, at the bottom right
+    private int getCompactSideButtonColumn() {
+        return isRoundVideo && drawSideButton != 0 && currentMessageObject != null && currentMessageObject.isVoiceTranscriptionOpen() ? dp(40) : 0;
+    }
+
+    int getCompactContentWidth() {
+        return (AndroidUtilities.isTablet() ? AndroidUtilities.getMinTabletSide() : getParentWidth()) - dp(MessageObject.COMPACT_IN_HORIZONTAL_PADDING * 2) - getCompactSideMenuWidth();
+    }
+
+    // the topics side menu takes the chat's left side, compact content starts 16dp after it
+    private int getCompactSideMenuWidth() {
+        return isSideMenuEnabled ? dp(ChatActivity.SIDE_MENU_WIDTH) : 0;
+    }
+
+    int getCompactLeft() {
+        return dp(MessageObject.COMPACT_IN_HORIZONTAL_PADDING);
+    }
+
+    // compact content ends 16dp from the chat edge: the cell is moved past the side menu (getCompactSideMenuShift)
+    int getCompactRight() {
+        return getMeasuredWidth() - dp(MessageObject.COMPACT_IN_HORIZONTAL_PADDING) - getCompactSideMenuWidth();
+    }
+
+    // compact cells are laid out without the topics side menu and moved past it with its animation, by x
+    private float getCompactSideMenuShift() {
+        return isCompactLayout() ? dp(ChatActivity.SIDE_MENU_WIDTH) * sideMenuAlpha : 0;
+    }
+
+    private static final int COMPACT_MEDIA_RADIUS = 12;
+
+    /** Albums laid out edge to edge in compact mode; ones with a tall item beside stacked ones keep the regular grid. */
+    // a group of documents is a column of full-width rows: each is laid out as a single message
+    private boolean isCompactAlbum() {
+        return isCompactLayout() && currentMessagesGroup != null && currentPosition != null && !currentMessagesGroup.hasSibling && !currentMessagesGroup.isDocuments;
+    }
+    private static final int COMPACT_ALBUM_GAP = 3;
+    private float compactAlbumX; // in this cell's coordinates
+    private float compactAlbumCellLeft;
+    private int compactAlbumWidth, compactAlbumHeight;
+
+    /** Compact mode: the album geometry comes from GroupedMessages (list pixels), converted into this cell's coordinates. */
+    private void layoutCompactAlbumItem(int h, int dWidth) {
+        compactAlbumX = currentPosition.compactLeft - currentPosition.compactCellLeft;
+        compactAlbumCellLeft = currentPosition.compactCellLeft;
+        compactAlbumWidth = (int) currentPosition.compactWidth;
+        compactAlbumHeight = (int) (h * currentPosition.compactUnit / (dWidth / 1000f));
+    }
+
+    /** Compact mode of the message's dialog, of the chat's provider before a message is set. */
+    public boolean isCompactMode() {
+        return currentMessageObject != null ? currentMessageObject.isCompactMode() : Theme.isCompactMode(resourcesProvider);
+    }
+
+    private boolean isCompactIn() {
+        return isCompactMode() && currentMessageObject != null && !currentMessageObject.isOutOwner();
+    }
+
+    // incoming content (text, name, reply) starts 16dp from the chat edge instead of where a bubble would put it
+    private int getCompactInShift() {
+        return isCompactIn() ? dp(MessageObject.COMPACT_IN_HORIZONTAL_PADDING) - dp(3 + 17) - getExtraTextX() : 0;
+    }
+
+    private boolean hasCompactNameAvatar() {
+        return isCompactIn() && needDrawAvatarIgnoringCompact();
+    }
+
+    private float getNameAvatarOffset() {
+        return isCompactMode() ? dp(NAME_AVATAR_COMPACT_SIZE + 5) : dp(32.33f);
+    }
+
+    private static final int NAME_AVATAR_COMPACT_SIZE = 16;
+
+    private boolean needDrawAvatarIgnoringCompact() {
+        if (uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.shouldHideUnderSpoiler(currentMessageObject)) {
+            return false;
+        }
         return (
             isChat && !isSavedPreviewChat && (!isThreadPost || isForum) && (
                 currentMessageObject != null && !currentMessageObject.isOutOwner() && currentMessageObject.needDrawAvatar()

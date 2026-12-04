@@ -14,6 +14,10 @@ import android.content.Context;
 import android.view.TextureView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import uz.unnarsx.cherrygram.camera.CameraXController;
+import uz.unnarsx.cherrygram.camera.CherryZoomSliderView;
 
 @SuppressLint({"UnsafeOptInUsageError", "RestrictedApi"})
 final class RoundVideoCameraXController extends RoundVideoCameraSource {
@@ -63,6 +67,20 @@ final class RoundVideoCameraXController extends RoundVideoCameraSource {
 
     @Override
     void release() {
+
+    }
+
+    @Nullable
+    public CherryZoomSliderView.ZoomController getZoomController() {
+        return null;
+    }
+
+    @Nullable
+    public CameraXController getCameraXController() {
+        return null;
+    }
+
+    public void focusToPoint(float x, float y) {
 
     }
 
