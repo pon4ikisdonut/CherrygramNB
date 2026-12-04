@@ -6931,31 +6931,6 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
                             attachBotsEndRow = buttonsCount;
                         }
                     }
-<<<<<<< HEAD
-                    documentButton = buttonsCount++;
-
-                    if (plainTextEnabled) {
-                        locationButton = buttonsCount++;
-                    }
-                    if (plainTextEnabled && MessagesController.getInstance(currentAccount).richEditorAvailable()) {
-                        richButton = buttonsCount++;
-                    }
-
-                    if (pollsEnabled) {
-                        pollButton = buttonsCount++;
-                    }
-                    if (todoEnabled) {
-                        todoButton = buttonsCount++;
-                    }
-                    if (plainTextEnabled) {
-                        contactButton = buttonsCount++;
-                    }
-                    if (baseFragment instanceof ChatActivity && ((ChatActivity) baseFragment).getChatMode() == 0 && user != null && !paidUser && !user.bot && QuickRepliesController.getInstance(currentAccount).hasReplies()) {
-                        quickRepliesButton = buttonsCount++;
-                    }
-                    musicButton = buttonsCount++;
-=======
->>>>>>> upstream/main
                 }
             }
             super.notifyDataSetChanged();
