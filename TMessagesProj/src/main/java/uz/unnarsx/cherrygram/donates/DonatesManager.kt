@@ -167,9 +167,17 @@ object DonatesManager {
 
     fun checkAllDonatedAccounts(): Boolean = true
 
-    fun didUserDonate(userId: Long): Boolean = true
+    fun didUserDonate(userId: Long): Boolean {
+        synchronized(verifiedUserIds) {
+            return verifiedUserIds.contains(userId) || didUserDonateForMarketplace(userId)
+        }
+    }
 
-    fun didUserDonate2(userId: Long): Boolean = true
+    fun didUserDonate2(userId: Long): Boolean {
+        synchronized(verifiedUserIds) {
+            return verifiedUserIds.contains(userId)
+        }
+    }
 
     fun didUserDonateForFeature() : Boolean = true
     /** Donates finish */
@@ -188,7 +196,11 @@ object DonatesManager {
 
     fun checkAllDonatedAccountsForMarketplace(): Boolean = true
 
-    fun didUserDonateForMarketplace(userId: Long): Boolean = true
+    fun didUserDonateForMarketplace(userId: Long): Boolean {
+        synchronized(verifiedUserIdsMarketplace) {
+            return verifiedUserIdsMarketplace.contains(userId)
+        }
+    }
     /** Stars finish */
 
     /** Blocked start */

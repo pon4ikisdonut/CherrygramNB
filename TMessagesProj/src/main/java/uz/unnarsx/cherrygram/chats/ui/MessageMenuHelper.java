@@ -141,4 +141,18 @@ public class MessageMenuHelper extends BaseController {
         return false;
     }
 
+    public View createGap(Context context, Theme.ResourcesProvider resourcesProvider) {
+        View view = new View(context);
+        view.setBackgroundColor(getMessageMenuGapColor(resourcesProvider));
+        return view;
+    }
+
+    public boolean openMenuByLongPress() {
+        return false;
+    }
+
+    public boolean showGap() {
+        return true;
+    }
+
 }

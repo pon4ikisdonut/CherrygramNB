@@ -59,6 +59,11 @@ object CherrygramFirebaseConfig: CoroutineScope by CoroutineScope(
     var safe_pay_URL by sharedPreferences.string("CP_SafePayURL", "https://t.me/safepaycard_bot?start=cherry")
     /** SafePay finish */
 
+    /** Edify start */
+    var allowEdify by sharedPreferences.boolean("CG_AllowEdify", false)
+    var edify_URL by sharedPreferences.string("CP_EdifyURL", "")
+    /** Edify finish */
+
     /** AdsGram start */
     var showAdsRandomly by sharedPreferences.boolean("CG_ShowAdsRandomly", false)
     var showAdsScreenInSettings by sharedPreferences.boolean("CG_ShowAdsScreenInSettings", true)
@@ -73,6 +78,7 @@ object CherrygramFirebaseConfig: CoroutineScope by CoroutineScope(
 
     var showProxyInSettings by sharedPreferences.boolean("CG_ShowProxyInSettings", false)
     var proxyURL by sharedPreferences.string("CP_ProxyURL", "https://t.me/proxy?server=78.17.39.137&port=443&secret=ee7ae12ad5e1268d51eccdc0d1acb595ea74656c6567612e6d65")
+    var allow_CommandsListener by sharedPreferences.boolean("CG_Allow_CommandsListener", false)
     /** Misc finish */
 
     /** Deleted Gifts start */

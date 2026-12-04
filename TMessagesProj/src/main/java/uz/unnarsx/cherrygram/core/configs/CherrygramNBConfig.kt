@@ -91,24 +91,43 @@ object CherrygramNBConfig {
     var completelyHideUsersEnabled by sharedPreferences.boolean("nb_completely_hide_users_enabled", false)
     var completelyHideUsersList by sharedPreferences.string("nb_completely_hide_users_list", "")
 
+    @Volatile
+    private var cachedSpoilerListRaw: String? = null
+    @Volatile
+    private var cachedSpoilerIds: Set<Long> = emptySet()
+
+    @Volatile
+    private var cachedCompletelyHiddenListRaw: String? = null
+    @Volatile
+    private var cachedCompletelyHiddenIds: Set<Long> = emptySet()
+
+    private fun parseIdSet(raw: String?): Set<Long> {
+        if (raw.isNullOrBlank()) return emptySet()
+        return raw.split(",", ";", " ", "\n")
+            .mapNotNull { it.trim().toLongOrNull() }
+            .toHashSet()
+    }
+
     @JvmStatic
     fun isUserSpoilerHidden(userId: Long): Boolean {
         if (!hideUsersByIdSpoilerEnabled || userId == 0L) return false
         val list = hideUsersByIdSpoilerList
-        if (list.isNullOrBlank()) return false
-        return list.split(",", ";", " ", "\n")
-            .mapNotNull { it.trim().toLongOrNull() }
-            .contains(userId)
+        if (list != cachedSpoilerListRaw) {
+            cachedSpoilerIds = parseIdSet(list)
+            cachedSpoilerListRaw = list
+        }
+        return cachedSpoilerIds.contains(userId)
     }
 
     @JvmStatic
     fun isUserCompletelyHidden(userId: Long): Boolean {
         if (!completelyHideUsersEnabled || userId == 0L) return false
         val list = completelyHideUsersList
-        if (list.isNullOrBlank()) return false
-        return list.split(",", ";", " ", "\n")
-            .mapNotNull { it.trim().toLongOrNull() }
-            .contains(userId)
+        if (list != cachedCompletelyHiddenListRaw) {
+            cachedCompletelyHiddenIds = parseIdSet(list)
+            cachedCompletelyHiddenListRaw = list
+        }
+        return cachedCompletelyHiddenIds.contains(userId)
     }
 
     @JvmStatic

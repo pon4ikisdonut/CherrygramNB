@@ -21,9 +21,30 @@ object MessagesFilterHelper {
         return shouldBlockMessage(messageObject)
     }
 
+    @Volatile
+    private var cachedRegexPattern: String? = null
+    @Volatile
+    private var cachedRegex: Regex? = null
+
+    private fun getCompiledRegex(pattern: String): Regex? {
+        if (cachedRegexPattern == pattern) {
+            return cachedRegex
+        }
+        return try {
+            val compiled = Regex(pattern, RegexOption.IGNORE_CASE)
+            cachedRegexPattern = pattern
+            cachedRegex = compiled
+            compiled
+        } catch (_: Exception) {
+            cachedRegexPattern = pattern
+            cachedRegex = null
+            null
+        }
+    }
+
     @JvmStatic
     fun addSpoilerEntities(messageObject: MessageObject): ArrayList<TLRPC.MessageEntity>? {
-        return addSpoilerEntities(messageObject, messageObject.messageOwner.entities)
+        return addSpoilerEntities(messageObject, messageObject.messageOwner.entities, messageObject.messageText)
     }
 
     @JvmStatic
@@ -31,9 +52,18 @@ object MessagesFilterHelper {
         messageObject: MessageObject,
         original: ArrayList<TLRPC.MessageEntity>?
     ): ArrayList<TLRPC.MessageEntity>? {
+        return addSpoilerEntities(messageObject, original, messageObject.messageText)
+    }
+
+    @JvmStatic
+    fun addSpoilerEntities(
+        messageObject: MessageObject,
+        original: ArrayList<TLRPC.MessageEntity>?,
+        text: CharSequence?
+    ): ArrayList<TLRPC.MessageEntity>? {
         if (CherrygramNBConfig.shouldHideUnderSpoiler(messageObject)) {
             val entities = if (original != null) ArrayList(original) else ArrayList<TLRPC.MessageEntity>()
-            val textLen = messageObject.messageText?.length ?: 0
+            val textLen = text?.length ?: messageObject.messageText?.length ?: 0
             if (textLen > 0) {
                 val spoiler = TLRPC.TL_messageEntitySpoiler()
                 spoiler.offset = 0
@@ -51,22 +81,28 @@ object MessagesFilterHelper {
     }
 
     @JvmStatic
+    fun spoilerText(messageObject: MessageObject?, text: String?): String? {
+        return text
+    }
+
+    @JvmStatic
     fun shouldBlockMessage(messageObject: MessageObject?): Boolean {
         if (messageObject == null) return false
         val senderId = messageObject.senderId
         if (CherrygramNBConfig.isUserCompletelyHidden(senderId)) {
             return true
         }
-        if (CherrygramNBConfig.regexFiltersEnabled && !CherrygramNBConfig.regexFilterPatterns.isNullOrEmpty()) {
-            try {
-                val text = messageObject.messageText?.toString() ?: messageObject.caption?.toString() ?: ""
-                if (text.isNotEmpty()) {
-                    val pattern = CherrygramNBConfig.regexFilterPatterns
-                    if (Regex(pattern, RegexOption.IGNORE_CASE).containsMatchIn(text)) {
+        if (CherrygramNBConfig.regexFiltersEnabled) {
+            val pattern = CherrygramNBConfig.regexFilterPatterns
+            if (!pattern.isNullOrEmpty()) {
+                val regex = getCompiledRegex(pattern)
+                if (regex != null) {
+                    val text = messageObject.messageText?.toString() ?: messageObject.caption?.toString() ?: ""
+                    if (text.isNotEmpty() && regex.containsMatchIn(text)) {
                         return true
                     }
                 }
-            } catch (_: Exception) {}
+            }
         }
         return false
     }
