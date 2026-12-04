@@ -21,6 +21,10 @@ import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorPro
 public class CherryZoomSliderView extends View {
 
     public interface OnPresetSelectedListener {
+        void onPresetSelected(float zoom);
+    }
+
+    public void setOnPresetSelectedListener(OnPresetSelectedListener listener) {
 
     }
 

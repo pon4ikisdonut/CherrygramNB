@@ -53,6 +53,10 @@ public class MainTabsPreviewCell extends ViewGroup implements FactorAnimator.Tar
         this.editMode = editMode;
     }
 
+    public void setOnTabsChangedListener(Runnable listener) {
+
+    }
+
     public void setTabs(
             List<MainTabsManager.Tab> tabs,
             Context context,

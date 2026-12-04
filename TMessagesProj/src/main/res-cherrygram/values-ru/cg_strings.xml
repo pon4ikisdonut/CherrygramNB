@@ -193,6 +193,7 @@
     <string name="CGP_ToBetaChannel">Бета-версии</string>
     <string name="CGP_ToChat">Чат сообщества</string>
     <string name="CGP_ToOfftopicChat">Чат сообщества</string>
+    <string name="CGP_Links">Ссылки</string>
     <string name="CGP_About_Project">Проект</string>
     <string name="CGP_About_Website">Сайт</string>
     <string name="CGP_About_Credits">Основано на Telegram для Android. Спасибо авторам форков, чей код используется в Cherrygram.</string>
@@ -581,6 +582,10 @@
 
     <string name="DP_Support">Нравится Cherrygram? Поддержите!</string>
     <string name="DP_SupportOptions">Варианты поддержки</string>
+    <string name="CG_Donate_Stars">Поддержать звездами или подарками</string>
+    <string name="CG_Donate_Stars_Desc">Отправить @pon4ikisdonut</string>
+    <string name="CG_Donate_Kofi">Поддержать деньгами (Ko-fi)</string>
+    <string name="CG_Donate_Kofi_Desc">ko-fi.com/pon4ikisdonut</string>
 
     <string name="DP_CameraCutoutHeader">Фирменные скриншоты</string>
     <string name="DP_CameraCutout">Показывать логотип Cherrygram</string>

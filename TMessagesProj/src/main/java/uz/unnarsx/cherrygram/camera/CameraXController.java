@@ -32,7 +32,7 @@ import java.io.File;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 
-public class CameraXController {
+public class CameraXController implements CherryZoomSliderView.ZoomController {
 
     private boolean isFrontface;
     private final CameraLifecycle lifecycle;
@@ -71,6 +71,17 @@ public class CameraXController {
                 lifecycleRegistry.setCurrentState(Lifecycle.State.DESTROYED);
             } catch (IllegalStateException ignored) {
             }
+        }
+
+        public void pause() {
+            try {
+                lifecycleRegistry.setCurrentState(Lifecycle.State.CREATED);
+            } catch (IllegalStateException ignored) {
+            }
+        }
+
+        public boolean isDestroyed() {
+            return lifecycleRegistry.getCurrentState() == Lifecycle.State.DESTROYED;
         }
 
         @NonNull
@@ -265,6 +276,26 @@ public class CameraXController {
     }
 
     public void addLensSwitchListener(LensSwitchListener listener) {
+
+    }
+
+    public void setOnLensSwitchStarted(Runnable listener) {
+
+    }
+
+    public void setOnLensSettled(Runnable listener) {
+
+    }
+
+    public void setUltraWideStartAllowed(boolean allowed) {
+
+    }
+
+    public void setTorchEnabled(boolean enabled) {
+
+    }
+
+    public void bindUseCasesKeepingZoom() {
 
     }
 

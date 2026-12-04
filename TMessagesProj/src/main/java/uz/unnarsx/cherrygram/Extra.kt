@@ -128,6 +128,15 @@ object Extra {
         UserHelper.addBirthdayEvent(parentActivity, userId)
     }
 
+    fun getProfileDC(fragment: BaseFragment?, user: TLRPC.User?, chat: TLRPC.Chat?): StringBuilder {
+        return getProfileDC(user, chat)
+    }
+
+    @JvmOverloads
+    fun getCountryByPhone(fragment: BaseFragment?, user: TLRPC.User?, hideCountry: Boolean = false): String {
+        return ""
+    }
+
     fun getProfileDC(user: TLRPC.User?, chat: TLRPC.Chat?): StringBuilder {
         val sb = StringBuilder()
 

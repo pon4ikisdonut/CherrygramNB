@@ -90,6 +90,7 @@ import java.util.Set;
 import uz.unnarsx.cherrygram.chats.ui.MessageMenuHelper;
 import uz.unnarsx.cherrygram.core.CGFeatureHooks;
 import uz.unnarsx.cherrygram.core.CherrygramLogger;
+import uz.unnarsx.cherrygram.core.configs.CherrygramAppearanceConfig;
 import uz.unnarsx.cherrygram.core.configs.CherrygramChatsConfig;
 import uz.unnarsx.cherrygram.core.configs.CherrygramMessagesConfig;
 import uz.unnarsx.cherrygram.core.helpers.AppRestartHelper;
@@ -189,7 +190,7 @@ public class ChatsHelper extends BaseController {
             spannableStringBuilder.append(LocaleController.formatPmEditedDate(editDate));
         } else {
             spannableStringBuilder
-                    .append(CherrygramMessagesConfig.INSTANCE.getShowPencilIcon() ? editedSpan : getString(R.string.EditedMessage))
+                    .append(CherrygramAppearanceConfig.INSTANCE.getShowPencilIcon() ? editedSpan : getString(R.string.EditedMessage))
                     .append(hasForwards && !isMusic ? " • " : " ")
                     .append(LocaleController.getInstance().getFormatterDay().format((long) messageObject.messageOwner.date * 1000));
         }

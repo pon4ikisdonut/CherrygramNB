@@ -13,6 +13,9 @@ public class CGProfileMusicBeat {
         return -1f;
     }
 
+    public void configure(int sampleRateHz, int channelCount, int encoding) {
+    }
+
     public static void dispatch(float beat) {
     }
 }
