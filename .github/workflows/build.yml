@@ -52,7 +52,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
-          fetch-depth: 1
+          fetch-depth: 25
 
       - name: Create CI secrets file
         env:
@@ -103,33 +103,44 @@ jobs:
           CHERRYGRAM_KEY_PASSWORD: ${{ secrets.CHERRYGRAM_KEY_PASSWORD }}
         run: |
           mkdir -p ~/.android
-          KEY_PASS="$(echo -n "${CHERRYGRAM_KEY_PASSWORD:-android}" | tr -d '\r\n ')"
+          KEY_PASS="$(printf '%s' "${CHERRYGRAM_KEY_PASSWORD:-android}" | tr -d '\r\n')"
           if [ -z "$KEY_PASS" ]; then
             KEY_PASS="android"
           fi
           echo "CHERRYGRAM_KEY_PASSWORD=$KEY_PASS" >> $GITHUB_ENV
-          
+
+          KEY_ALIAS="cherrygramNB"
           KEYSTORE_VALID=false
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo -n "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > ~/.android/cherrygramnb.jks
-            if keytool -list -keystore ~/.android/cherrygramnb.jks -alias cherrygramnb -storepass "$KEY_PASS" > /dev/null 2>&1; then
-              echo "[+] Official keystore successfully restored and verified with keytool!"
+            if LC_ALL=C keytool -list -v -keystore ~/.android/cherrygramnb.jks -storepass "$KEY_PASS" > /tmp/keystore_info.txt 2>&1; then
+              DETECTED_ALIAS="$(grep -i 'Alias name:' /tmp/keystore_info.txt | head -n1 | sed 's/.*Alias name:[[:space:]]*//' | tr -d '\r')"
+              if [ -n "$DETECTED_ALIAS" ]; then
+                KEY_ALIAS="$DETECTED_ALIAS"
+              fi
+              rm -f /tmp/keystore_info.txt
+              echo "[+] Official keystore successfully restored and verified (alias: $KEY_ALIAS)!"
               KEYSTORE_VALID=true
             else
-              echo "[!] Warning: Restored keystore verification failed (bad password or corrupted base64)."
+              echo "[!] Error: Restored keystore verification failed (bad password, wrong format, or corrupted base64)."
+              cat /tmp/keystore_info.txt || true
+              rm -f /tmp/keystore_info.txt
+              exit 1
             fi
           fi
-          
+
           if [ "$KEYSTORE_VALID" = false ]; then
-            echo "[!] Generating fresh valid CI keystore..."
+            echo "[!] KEYSTORE_BASE64 is empty. Generating fresh valid CI keystore..."
             rm -f ~/.android/cherrygramnb.jks
             keytool -genkey -v -keystore ~/.android/cherrygramnb.jks \
-              -alias cherrygramnb -keyalg RSA -keysize 2048 -validity 10000 \
+              -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass "$KEY_PASS" \
               -keypass "$KEY_PASS" \
               -dname "CN=CherrygramNB CI, OU=CI, O=CherrygramNB, L=City, S=State, C=US"
-            echo "[+] Fresh keystore generated and verified."
+            echo "[+] Fresh keystore generated and verified (alias: $KEY_ALIAS)."
           fi
+
+          echo "CHERRYGRAM_KEY_ALIAS=$KEY_ALIAS" >> $GITHUB_ENV
 
       - name: Generate Proguard Dictionaries
         run: |
@@ -184,6 +195,7 @@ jobs:
           TG_APP_HASH: ${{ secrets.TG_APP_HASH }}
           CHERRYGRAM_KEY_PASSWORD: ${{ secrets.CHERRYGRAM_KEY_PASSWORD }}
           INPUT_BUILD_TYPE: ${{ inputs.build_type }}
+          GITHUB_BEFORE_SHA: ${{ github.event.before }}
         run: |
           if [ -z "$TELEGRAM_BOT_TOKEN" ]; then
             echo "[!] TELEGRAM_BOT_TOKEN secret is not configured. Skipping Telegram publishing."

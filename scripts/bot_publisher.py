@@ -12,6 +12,8 @@ import glob
 import json
 import time
 import uuid
+import html
+import subprocess
 import mimetypes
 import urllib.request
 import urllib.error
@@ -194,6 +196,87 @@ def find_latest_apks(build_type="release"):
     apks.sort(key=os.path.getmtime, reverse=True)
     return apks
 
+
+def get_commit_changelog(max_chars=520):
+    custom_notes = os.environ.get("RELEASE_NOTES", "").strip()
+    if custom_notes:
+        text = html.escape(custom_notes)
+        return text[:max_chars - 3] + "..." if len(text) > max_chars else text
+
+    before_sha = os.environ.get("GITHUB_BEFORE_SHA", "").strip()
+    raw_log = ""
+    if before_sha and set(before_sha) != {"0"}:
+        try:
+            raw_log = subprocess.check_output(
+                ["git", "log", f"{before_sha}..HEAD", "--pretty=format:%h\x1f%s\x1f%b\x1e"],
+                cwd=PROJECT_DIR,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                encoding="utf-8",
+                errors="replace"
+            ).strip()
+        except Exception:
+            raw_log = ""
+
+    if not raw_log:
+        try:
+            raw_log = subprocess.check_output(
+                ["git", "log", "-n", "8", "--pretty=format:%h\x1f%s\x1f%b\x1e"],
+                cwd=PROJECT_DIR,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                encoding="utf-8",
+                errors="replace"
+            ).strip()
+        except Exception:
+            raw_log = ""
+
+    entries = []
+    for rec in raw_log.split("\x1e"):
+        rec = rec.strip()
+        if not rec:
+            continue
+        parts = rec.split("\x1f", 2)
+        if len(parts) < 2:
+            continue
+        short_sha = parts[0].strip()
+        subject = parts[1].strip()
+        body = parts[2].strip() if len(parts) > 2 else ""
+        if not subject or subject.startswith("Merge branch ") or subject.startswith("Merge remote-tracking branch "):
+            continue
+        entries.append((short_sha, subject, body))
+
+    if not entries:
+        return "• Обновление сборки CherrygramNB"
+
+    lines = []
+    # If single commit pushed and it has a multi-line body, include its body lines too
+    if len(entries) == 1 and entries[0][2]:
+        sha, subj, body = entries[0]
+        lines.append(f"• <code>{html.escape(sha)}</code> {html.escape(subj)}")
+        for bl in body.splitlines():
+            bl = bl.strip()
+            if bl:
+                clean_bl = bl.lstrip("-•* ").strip()
+                if clean_bl:
+                    lines.append(f"  — {html.escape(clean_bl)}")
+    else:
+        for sha, subj, _ in entries[:6]:
+            lines.append(f"• <code>{html.escape(sha)}</code> {html.escape(subj)}")
+
+    result_lines = []
+    total_len = 0
+    for line in lines:
+        add_len = len(line) + (1 if result_lines else 0)
+        if total_len + add_len > max_chars:
+            if not result_lines:
+                result_lines.append(line[:max_chars - 3] + "...")
+            break
+        result_lines.append(line)
+        total_len += add_len
+
+    return "\n".join(result_lines)
+
 def main():
     env_file = os.path.join(PROJECT_DIR, ".env")
     env = load_env_file(env_file)
@@ -272,22 +355,33 @@ def main():
             abi = "x86"
             
         tag = "#updateBeta" if is_beta else "#updateRelease"
+        changelog = get_commit_changelog(max_chars=520)
         caption = (
             f"🍒 <b>CherrygramNB v{cherry_version} {build_flavor}</b>\n\n"
-            f"📦 <b>Файл:</b> <code>{filename}</code>\n"
+            f"📦 <b>Файл:</b> <code>{html.escape(filename)}</code>\n"
             f"🔢 <b>Версия:</b> <code>{cherry_version}</code> (код: <code>{version_code}</code>)\n"
             f"📱 <b>Архитектура:</b> <code>{abi.capitalize()}</code>\n"
             f"⚡ <b>База:</b> Telegram v{tg_version}\n\n"
-            f"📋 <b>Что нового:</b>\n"
-            f"• 👻 <b>Режим призрака:</b> полная невидимость — скрытие онлайна, скрытие статуса набора текста/стикеров/войсов, чтение сообщений без отметки прочтения и анонимный просмотр историй\n"
-            f"• 👁️ <b>Скрытие сообщений и пользователей:</b> скрытие сообщений заблокированных под спойлер (с сокрытием ника и аватара); скрытие пользователей по ID под спойлер без блокировки в Telegram; полное скрытие пользователей по ID без спойлеров с экрана\n"
-            f"• 🔓 <b>Полная свобода:</b> вырезаны все платные ограничения, запросы донатов и подписки — все функции разблокированы бесплатно\n"
-            f"• 📸 <b>Свобода скриншотов:</b> тотально вырезан FLAG_SECURE по всему приложению\n"
-            f"• ⚙️ <b>Стабильность CI/CD:</b> улучшена сборка и подпись релизов на GitHub Actions\n\n"
+            f"📋 <b>Изменения:</b>\n"
+            f"{changelog}\n\n"
             f"👤 <b>Автор форка:</b> @pon4ikisdonut\n"
             f"📢 <b>Канал:</b> @CherrygramNB\n\n"
             f"#CherrygramNB #{build_flavor} #Update {tag}"
         )
+        if len(caption) > 1020:
+            changelog = get_commit_changelog(max_chars=max(120, 520 - (len(caption) - 1000)))
+            caption = (
+                f"🍒 <b>CherrygramNB v{cherry_version} {build_flavor}</b>\n\n"
+                f"📦 <b>Файл:</b> <code>{html.escape(filename)}</code>\n"
+                f"🔢 <b>Версия:</b> <code>{cherry_version}</code> (код: <code>{version_code}</code>)\n"
+                f"📱 <b>Архитектура:</b> <code>{abi.capitalize()}</code>\n"
+                f"⚡ <b>База:</b> Telegram v{tg_version}\n\n"
+                f"📋 <b>Изменения:</b>\n"
+                f"{changelog}\n\n"
+                f"👤 <b>Автор форка:</b> @pon4ikisdonut\n"
+                f"📢 <b>Канал:</b> @CherrygramNB\n\n"
+                f"#CherrygramNB #{build_flavor} #Update {tag}"
+            )
         
         print(f"[*] Sending {filename} to {telethon_target}...")
         resp = send_document(bot_token, telethon_target, apk_path, caption=caption, api_id=api_id, api_hash=api_hash, bot_api_chat_id=bot_api_target)
