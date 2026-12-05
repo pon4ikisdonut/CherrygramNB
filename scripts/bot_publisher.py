@@ -99,16 +99,46 @@ def send_document_bot_api(token, chat_id, filepath, caption=None, parse_mode="HT
     
     return send_telegram_request(token, "sendDocument", data=body, headers=headers)
 
+def resolve_telegram_target(token, chat_id):
+    raw = str(chat_id).strip()
+    if raw.startswith("@"):
+        return raw, raw
+
+    candidates = [raw]
+    if raw.isdigit():
+        candidates.append(f"-100{raw}")
+
+    for candidate in candidates:
+        res = send_telegram_request(
+            token,
+            f"getChat?chat_id={urllib.parse.quote(candidate)}"
+        )
+        if res.get("ok") and isinstance(res.get("result"), dict):
+            chat = res["result"]
+            resolved_id = str(chat.get("id", candidate))
+            username = chat.get("username")
+            if username:
+                return f"@{username}", resolved_id
+            return resolved_id, resolved_id
+
+    return raw, raw
+
+
 def send_document_telethon(api_id, api_hash, bot_token, chat_id, filepath, caption=None):
     from telethon.sync import TelegramClient
     session_name = f"/tmp/cg_bot_{uuid.uuid4().hex[:8]}" if os.name != "nt" else os.path.join(PROJECT_DIR, ".bot_upload.session")
     client = TelegramClient(session_name, int(api_id), api_hash)
     try:
         client.start(bot_token=bot_token)
-        try:
-            target = int(chat_id)
-        except ValueError:
+        if isinstance(chat_id, str) and not chat_id.startswith("@"):
+            try:
+                target = int(chat_id)
+            except ValueError:
+                target = chat_id
+        else:
             target = chat_id
+
+        entity = client.get_entity(target)
 
         filename = os.path.basename(filepath)
         file_size = os.path.getsize(filepath)
@@ -122,7 +152,7 @@ def send_document_telethon(api_id, api_hash, bot_token, chat_id, filepath, capti
                 print(f"    Progress: {pct}% ({current / (1024*1024):.1f}/{total / (1024*1024):.1f} MB)")
 
         msg = client.send_file(
-            target,
+            entity,
             filepath,
             caption=caption,
             parse_mode="html",
@@ -142,7 +172,7 @@ def send_document_telethon(api_id, api_hash, bot_token, chat_id, filepath, capti
             except Exception:
                 pass
 
-def send_document(token, chat_id, filepath, caption=None, api_id=None, api_hash=None):
+def send_document(token, chat_id, filepath, caption=None, api_id=None, api_hash=None, bot_api_chat_id=None):
     # If Telethon is available and API credentials are provided, use MTProto (supports up to 2GB)
     if api_id and api_hash:
         try:
@@ -153,7 +183,7 @@ def send_document(token, chat_id, filepath, caption=None, api_id=None, api_hash=
         except Exception as e:
             print(f"[!] Telethon error: {e}, falling back to HTTP Bot API...")
 
-    return send_document_bot_api(token, chat_id, filepath, caption)
+    return send_document_bot_api(token, bot_api_chat_id or chat_id, filepath, caption)
 
 def find_latest_apks(build_type="release"):
     pattern = os.path.join(PROJECT_DIR, "TMessagesProj_App", "build", "outputs", "apk", "afat", build_type, "*.apk")
@@ -198,6 +228,10 @@ def main():
         print(f"[-] Bot token error: {me.get('description')}")
         sys.exit(1)
     print(f"[+] Bot connected: @{me['result'].get('username')}")
+
+    telethon_target, bot_api_target = resolve_telegram_target(bot_token, chat_id)
+    if telethon_target != chat_id:
+        print(f"[*] Resolved target for Telethon: {telethon_target}")
     
     target_apks = []
     if len(sys.argv) > 1:
@@ -224,6 +258,7 @@ def main():
         print("[-] No APKs found to upload! Please compile first.")
         sys.exit(1)
         
+    failed_uploads = 0
     for apk_path in target_apks:
         filename = os.path.basename(apk_path)
         abi = "universal"
@@ -254,15 +289,19 @@ def main():
             f"#CherrygramNB #{build_flavor} #Update {tag}"
         )
         
-        print(f"[*] Sending {filename} to {chat_id}...")
-        resp = send_document(bot_token, chat_id, apk_path, caption=caption, api_id=api_id, api_hash=api_hash)
+        print(f"[*] Sending {filename} to {telethon_target}...")
+        resp = send_document(bot_token, telethon_target, apk_path, caption=caption, api_id=api_id, api_hash=api_hash, bot_api_chat_id=bot_api_target)
         
         if not resp.get("ok"):
             print(f"[-] Failed to upload {filename}: {resp.get('description')}")
+            failed_uploads += 1
             continue
             
         msg_id = resp["result"]["message_id"]
         print(f"[+] APK and update notification published in a single post! Message ID: {msg_id}")
+
+    if failed_uploads > 0:
+        sys.exit(1)
 
 if __name__ == "__main__":
     main()
