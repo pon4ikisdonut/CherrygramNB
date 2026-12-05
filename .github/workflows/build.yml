@@ -112,28 +112,7 @@ jobs:
           KEY_ALIAS="cherrygramNB"
           KEYSTORE_VALID=false
           if [ -n "$KEYSTORE_BASE64" ]; then
-            python3 - << 'PYEOF'
-            import os, base64, re
-            raw = os.environ.get("KEYSTORE_BASE64", "")
-            lines = [ln.strip() for ln in raw.splitlines() if ln.strip() and not ln.strip().startswith("-----")]
-            b64 = re.sub(r"\s+", "", "".join(lines))
-            data = base64.b64decode(b64, validate=False)
-            if not (data.startswith(b"\xfe\xed\xfe\xed") or data.startswith(b"\x30\x82")):
-                try:
-                    txt = data.decode("utf-8", errors="ignore").strip()
-                    txt_lines = [ln.strip() for ln in txt.splitlines() if ln.strip() and not ln.strip().startswith("-----")]
-                    txt_b64 = re.sub(r"\s+", "", "".join(txt_lines))
-                    if len(txt_b64) > 100 and re.fullmatch(r"[A-Za-z0-9+/=]+", txt_b64):
-                        decoded2 = base64.b64decode(txt_b64, validate=False)
-                        if decoded2.startswith(b"\xfe\xed\xfe\xed") or decoded2.startswith(b"\x30\x82"):
-                            data = decoded2
-                except Exception:
-                    pass
-            out = os.path.expanduser("~/.android/cherrygramnb.jks")
-            with open(out, "wb") as f:
-                f.write(data)
-            print(f"[*] Decoded keystore size: {len(data)} bytes, magic: {data[:4].hex()}")
-            PYEOF
+            python3 scripts/restore_keystore.py
             if LC_ALL=C keytool -list -v -keystore ~/.android/cherrygramnb.jks -storepass "$KEY_PASS" > /tmp/keystore_info.txt 2>&1; then
               DETECTED_ALIAS="$(grep -i 'Alias name:' /tmp/keystore_info.txt | head -n1 | sed 's/.*Alias name:[[:space:]]*//' | tr -d '\r')"
               if [ -n "$DETECTED_ALIAS" ]; then
