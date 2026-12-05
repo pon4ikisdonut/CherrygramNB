@@ -21,10 +21,15 @@ import org.telegram.ui.Components.UniversalAdapter
 import uz.unnarsx.cherrygram.core.configs.CherrygramAppearanceConfig
 import uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig
 import uz.unnarsx.cherrygram.core.configs.CherrygramPrivacyConfig
+import uz.unnarsx.cherrygram.core.configs.backup.BackupHelper
 import uz.unnarsx.cherrygram.helpers.BotTokenAuthDialog
 import uz.unnarsx.cherrygram.preferences.helpers.SettingsHelper
 
 class CherrygramNBSettingsActivity : BaseCGPreferencesEntry() {
+
+    private val ROW_HEADER_BACKUP = 40
+    private val ROW_BACKUP_EXPORT = 41
+    private val ROW_BACKUP_IMPORT = 42
 
     private val ROW_HEADER_GHOST = 50
     private val ROW_GHOST_MASTER = 51
@@ -85,6 +90,24 @@ class CherrygramNBSettingsActivity : BaseCGPreferencesEntry() {
     }
 
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
+        // Backup & Transfer
+        items.add(UItem.asHeader(getString(R.string.CGNB_HeaderBackup)))
+        items.add(
+            UItem.asButton(
+                ROW_BACKUP_EXPORT,
+                R.drawable.msg_shareout_solar,
+                getString(R.string.CG_ExportSettings)
+            )
+        )
+        items.add(
+            UItem.asButton(
+                ROW_BACKUP_IMPORT,
+                R.drawable.msg_photo_settings_solar,
+                getString(R.string.CG_ImportSettings)
+            )
+        )
+        items.add(UItem.asShadow(getString(R.string.CGNB_BackupDesc)))
+
         // 0. Ghost Mode
         items.add(UItem.asHeader(getString(R.string.CGNB_HeaderGhostMode)))
         items.add(
@@ -390,6 +413,12 @@ class CherrygramNBSettingsActivity : BaseCGPreferencesEntry() {
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
         when (item.id) {
+            ROW_BACKUP_EXPORT -> {
+                BackupHelper.backupSettings(this)
+            }
+            ROW_BACKUP_IMPORT -> {
+                BackupHelper.importSettings(this)
+            }
             ROW_GHOST_MASTER -> {
                 CherrygramPrivacyConfig.ghostMode = !CherrygramPrivacyConfig.ghostMode
                 SettingsHelper.updateCheckState(view, CherrygramPrivacyConfig.ghostMode)

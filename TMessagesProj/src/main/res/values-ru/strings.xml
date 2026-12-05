@@ -362,4 +362,14 @@
     <string name="CGNB_CompletelyHideUsersEdit">Настроить ID полностью скрытых пользователей</string>
     <string name="CGNB_DialogSpoilerIds">ID пользователей под спойлер (через запятую, пробел или новую строку)</string>
     <string name="CGNB_DialogCompleteHideIds">ID пользователей для полного скрытия (через запятую, пробел или новую строку)</string>
+
+    <string name="CGNB_HeaderBackup">📦 Перенос настроек (JSON)</string>
+    <string name="CGNB_BackupDesc">Сохраните все настройки Cherrygram и CherrygramNB в JSON-файл в «Загрузки» или в Избранное перед переустановкой, чтобы быстро восстановить их.</string>
+    <string name="CGNB_BackupSaveDownloads">Сохранить JSON в «Загрузки»</string>
+    <string name="CGNB_BackupShareFile">Отправить JSON-файл (в Избранное и др.)</string>
+    <string name="CGNB_BackupCopyJson">Скопировать JSON в буфер</string>
+    <string name="CGNB_BackupCopied">JSON с настройками скопирован в буфер</string>
+    <string name="CGNB_BackupChooseFile">Выбрать файл (.json / .cherry)</string>
+    <string name="CGNB_BackupPasteJson">Вставить JSON из буфера</string>
+    <string name="CGNB_BackupClipboardEmpty">Буфер обмена пуст</string>
 </resources>

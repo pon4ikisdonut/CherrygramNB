@@ -20317,7 +20317,7 @@ public class ChatActivity extends BaseFragment implements
                                         return 10;
                                     } else if (mime.endsWith("/xml")) {
                                         return 5;
-                                    } else if (messageObject.getDocumentName().toLowerCase().endsWith("cherry")) {
+                                    } else if ((messageObject.getDocumentName().toLowerCase().endsWith("cherry") || (messageObject.getDocumentName().toLowerCase().endsWith(".json") && messageObject.getDocumentName().toLowerCase().contains("cherrygram")))) {
                                         return BackupHelper.FILE_TYPE_CG_BACKUP;
                                     } else if (!messageObject.isNewGif() && mime.endsWith("/mp4") || mime.endsWith("/png") || mime.endsWith("/jpg") || mime.endsWith("/jpeg")) {
                                         return 6;

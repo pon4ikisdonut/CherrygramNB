@@ -11417,6 +11417,16 @@
     <string name="CGNB_DialogSpoilerIds">User IDs to hide under spoilers (separated by comma, space or newline)</string>
     <string name="CGNB_DialogCompleteHideIds">User IDs to completely hide (separated by comma, space or newline)</string>
 
+    <string name="CGNB_HeaderBackup">📦 Settings Transfer (JSON)</string>
+    <string name="CGNB_BackupDesc">Export all Cherrygram &amp; CherrygramNB settings to a JSON file in Downloads or share to Saved Messages before reinstalling.</string>
+    <string name="CGNB_BackupSaveDownloads">Save JSON to Downloads</string>
+    <string name="CGNB_BackupShareFile">Share JSON file (Saved Messages, etc.)</string>
+    <string name="CGNB_BackupCopyJson">Copy JSON to clipboard</string>
+    <string name="CGNB_BackupCopied">Settings JSON copied to clipboard</string>
+    <string name="CGNB_BackupChooseFile">Choose file (.json / .cherry)</string>
+    <string name="CGNB_BackupPasteJson">Paste JSON from clipboard</string>
+    <string name="CGNB_BackupClipboardEmpty">Clipboard is empty</string>
+
     <string name="HeaderSettings">Header</string>
     <string name="HeaderDoneButtonColor">Done button color</string>
     <string name="HeaderDoneButtonColorGlass">White</string>

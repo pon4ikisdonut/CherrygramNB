@@ -315,7 +315,7 @@ public class BackupFileImportActivity extends BaseFragment {
         if (requestCode != REQUEST_CODE_SYSTEM_PICKER || resultCode != Activity.RESULT_OK || data == null || data.getData() == null) {
             return;
         }
-        File file = new File(ApplicationLoader.applicationContext.getCacheDir(), "import" + BackupHelper.BACKUP_EXTENSION);
+        File file = new File(ApplicationLoader.applicationContext.getCacheDir(), "import" + BackupHelper.BACKUP_JSON_EXTENSION);
         try (InputStream in = ApplicationLoader.applicationContext.getContentResolver().openInputStream(data.getData());
              OutputStream out = new FileOutputStream(file)) {
             byte[] buffer = new byte[8192];
@@ -523,7 +523,9 @@ public class BackupFileImportActivity extends BaseFragment {
     }
 
     private static boolean isBackupFile(File file) {
-        return file.getName().toLowerCase(Locale.ROOT).endsWith(BackupHelper.BACKUP_EXTENSION) && file.length() > 0;
+        String name = file.getName().toLowerCase(Locale.ROOT);
+        return file.length() > 0 && file.length() < 2L * 1024L * 1024L &&
+                (name.endsWith(BackupHelper.BACKUP_EXTENSION) || name.endsWith(BackupHelper.BACKUP_JSON_EXTENSION));
     }
 
     private static ListItem createFileItem(File file, boolean withFolder) {

@@ -49,6 +49,19 @@ object CherrygramNBConfig {
         set
     }
 
+    @JvmStatic
+    fun reloadCaches() {
+        hiddenDialogsSet.clear()
+        val saved = sharedPreferences.getString("nb_hidden_dialogs_list", "") ?: ""
+        if (saved.isNotEmpty()) {
+            saved.split(",").mapNotNull { it.trim().toLongOrNull() }.forEach { hiddenDialogsSet.add(it) }
+        }
+        cachedSpoilerListRaw = null
+        cachedSpoilerIds = emptySet()
+        cachedCompletelyHiddenListRaw = null
+        cachedCompletelyHiddenIds = emptySet()
+    }
+
     fun isDialogHidden(dialogId: Long): Boolean {
         return hiddenChatsEnabled && hiddenDialogsSet.contains(dialogId)
     }
