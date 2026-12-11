@@ -8,6 +8,9 @@
 
 package org.telegram.ui;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+import uz.unnarsx.cherrygram.chats.filters.HiddenUserScreen;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.ilerp;
@@ -630,6 +633,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int enable_no_forwards = 46;
     private final static int disable_no_forwards = 47;
     private final static int send_money = 48;
+    private final static int local_user_visibility = 49;
 
     private Rect rect = new Rect();
 
@@ -2110,9 +2114,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         scrimBlur3Factory.setLinkedViewsRef(new ReferenceList<>());
     }
 
+    private final HiddenUserScreen hiddenUserScreen = new HiddenUserScreen();
+
     @Override
     public boolean onFragmentCreate() {
         userId = arguments.getLong("user_id", 0);
+        if (!hiddenUserScreen.canOpen(this, userId)) return false;
         chatId = arguments.getLong("chat_id", 0);
         topicId = arguments.getLong("topic_id", 0);
         saved = arguments.getBoolean("saved", false);
@@ -2615,6 +2622,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         return;
                     }
                     finishFragment();
+                } else if (id == local_user_visibility) {
+                    HiddenUserScreen.chooseMode(ProfileActivity.this, userId);
                 } else if (id == block_contact) {
                     onBlockContactClicked(false);
                 } else if (id == add_contact) {
@@ -4552,12 +4561,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             } else if (position == reportRow) {
                 ReportBottomSheet.openChat(ProfileActivity.this, getDialogId());
             } else if (position >= membersStartRow && position < membersEndRow) {
-                TLRPC.ChatParticipant participant;
-                if (!sortedUsers.isEmpty()) {
-                    participant = chatInfo.participants.participants.get(sortedUsers.get(position - membersStartRow));
-                } else {
-                    participant = chatInfo.participants.participants.get(position - membersStartRow);
-                }
+                TLRPC.ChatParticipant participant = visibleChatParticipants.get(visibleSortedUsers.get(position - membersStartRow));
                 onMemberClick(participant, false, view);
             } else if (position == addMemberRow) {
                 openAddMember();
@@ -5132,12 +5136,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                     return true;
                 } else if (position >= membersStartRow && position < membersEndRow) {
-                    final TLRPC.ChatParticipant participant;
-                    if (!sortedUsers.isEmpty()) {
-                        participant = visibleChatParticipants.get(sortedUsers.get(position - membersStartRow));
-                    } else {
-                        participant = visibleChatParticipants.get(position - membersStartRow);
-                    }
+                    TLRPC.ChatParticipant participant = visibleChatParticipants.get(visibleSortedUsers.get(position - membersStartRow));
                     return onMemberClick(participant, true, view);
                 } else if (position == birthdayRow) {
                     if (editRow(view, position)) return true;
@@ -9994,6 +9993,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        if (!hiddenUserScreen.canStay(userId)) {
+            if (fragmentView != null) fragmentView.setVisibility(View.INVISIBLE);
+            AndroidUtilities.runOnUIThread(this::finishFragment);
+            return;
+        }
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onResume();
         }
@@ -11595,7 +11599,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     if (!ChatObject.isNotInChat(currentChat) && ChatObject.canAddUsers(currentChat) && chatInfo.participants_count < getMessagesController().maxMegagroupCount) {
                         addMemberRow = rowCount++;
                     }
-                    int count = chatInfo.participants.participants.size();
+                    ArrayList<Integer> memberIndices = HiddenUsers.memberIndices(chatInfo, sortedUsers);
+                    int count = memberIndices.size();
                     if ((count <= 5 || !hasMedia || usersForceShowingIn == 1) && usersForceShowingIn != 2) {
                         if (addMemberRow == -1 && actionsView == null) {
                             membersHeaderRow = rowCount++;
@@ -11605,9 +11610,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         membersEndRow = rowCount;
                         membersSectionRow = rowCount++;
                         visibleChatParticipants.addAll(chatInfo.participants.participants);
-                        if (sortedUsers != null) {
-                            visibleSortedUsers.addAll(sortedUsers);
-                        }
+                        visibleSortedUsers.addAll(memberIndices);
                         usersForceShowingIn = 1;
                         if (sharedMediaLayout != null) {
                             sharedMediaLayout.setChatUsers(null, null);
@@ -11649,19 +11652,18 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     if (ChatObject.canAddUsers(currentChat) || currentChat.default_banned_rights == null || !currentChat.default_banned_rights.invite_users) {
                         addMemberRow = rowCount++;
                     }
-                    int count = chatInfo.participants.participants.size();
+                    ArrayList<Integer> memberIndices = HiddenUsers.memberIndices(chatInfo, sortedUsers);
+                    int count = memberIndices.size();
                     if (count <= 5 || !hasMedia) {
                         if (addMemberRow == -1 && actionsView == null) {
                             membersHeaderRow = rowCount++;
                         }
                         membersStartRow = rowCount;
-                        rowCount += chatInfo.participants.participants.size();
+                        rowCount += count;
                         membersEndRow = rowCount;
                         membersSectionRow = rowCount++;
                         visibleChatParticipants.addAll(chatInfo.participants.participants);
-                        if (sortedUsers != null) {
-                            visibleSortedUsers.addAll(sortedUsers);
-                        }
+                        visibleSortedUsers.addAll(memberIndices);
                         if (sharedMediaLayout != null) {
                             sharedMediaLayout.setChatUsers(null, null);
                         }
@@ -12690,6 +12692,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 selfUser = true;
             } else {
+                otherItem.addSubItem(local_user_visibility, R.drawable.msg_spoiler, getString(R.string.CGNB_UserVisibility));
                 if (user.bot && user.bot_can_edit) {
                     editItemVisible = true;
                 }
@@ -16196,7 +16199,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         oldItem = oldChatParticipant.get(oldItemPosition - oldMembersStartRow);
                     }
 
-                    if (!sortedUsers.isEmpty()) {
+                    if (!visibleSortedUsers.isEmpty()) {
                         newItem = visibleChatParticipants.get(visibleSortedUsers.get(newItemPosition - membersStartRow));
                     } else {
                         newItem = visibleChatParticipants.get(newItemPosition - membersStartRow);

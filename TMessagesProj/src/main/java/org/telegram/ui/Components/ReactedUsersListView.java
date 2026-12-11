@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
@@ -222,6 +224,7 @@ public class ReactedUsersListView extends FrameLayout {
         }
         List<TLRPC.TL_messagePeerReaction> nr = new ArrayList<>(users.size());
         for (ReactedHeaderView.UserSeen p : users) {
+            if (HiddenUsers.mode(p.dialogId) == HiddenUsers.HIDDEN) continue;
             ArrayList<TLRPC.MessagePeerReaction> userReactions = peerReactionMap.get(p.dialogId);
             if (userReactions != null) {
                continue;
@@ -285,8 +288,9 @@ public class ReactedUsersListView extends FrameLayout {
 
                     HashSet<ReactionsLayoutInBubble.VisibleReaction> visibleCustomEmojiReactions = new HashSet<>();
                     for (int i = 0; i < res.reactions.size(); i++) {
-                        userReactions.add(res.reactions.get(i));
                         long peerId = MessageObject.getPeerId(res.reactions.get(i).peer_id);
+                        if (HiddenUsers.mode(peerId) == HiddenUsers.HIDDEN) continue;
+                        userReactions.add(res.reactions.get(i));
                         ArrayList<TLRPC.MessagePeerReaction> currentUserReactions = peerReactionMap.get(peerId);
                         if (currentUserReactions == null) {
                             currentUserReactions = new ArrayList<>();

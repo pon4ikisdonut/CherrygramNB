@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Cells;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import org.telegram.messenger.FileLog;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
@@ -400,6 +402,11 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
     }
 
     public void setData(Object object, TLRPC.EncryptedChat ec, CharSequence name, CharSequence status, int resId, boolean divider) {
+        long hiddenId = HiddenUsers.userId(object);
+        if (HiddenUsers.mode(hiddenId) != HiddenUsers.VISIBLE) {
+            name = HiddenUsers.label();
+            status = "";
+        }
         if (object == null && name == null && status == null) {
             currentStatus = null;
             currentName = null;
@@ -593,7 +600,7 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
         dialogId = 0;
         isCommunity = false;
         if (currentObject instanceof TLRPC.User) {
-            currentUser = (TLRPC.User) currentObject;
+            currentUser = HiddenUsers.displayUser((TLRPC.User) currentObject);
             if (currentUser.photo != null) {
                 photo = currentUser.photo.photo_small;
             }

@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Adapters;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import android.util.Pair;
 
 import androidx.collection.LongSparseArray;
@@ -160,7 +162,7 @@ public class SearchAdapterHelper {
                         for (int a = 0, N = res.participants.size(); a < N; a++) {
                             TLRPC.ChannelParticipant participant = res.participants.get(a);
                             long peerId = MessageObject.getPeerId(participant.peer);
-                            if (!allowSelf && peerId == currentUserId) {
+                            if (HiddenUsers.mode(peerId) == HiddenUsers.HIDDEN || !allowSelf && peerId == currentUserId) {
                                 groupSearch.remove(participant);
                                 continue;
                             }
@@ -229,7 +231,7 @@ public class SearchAdapterHelper {
                                         globalSearch.add(chat);
                                         globalSearchMap.put(-chat.id, chat);
                                     } else if (user != null) {
-                                        if (canAddGroupsOnly || !allowBots && user.bot || !allowSelf && user.self || !allowGlobalResults && b == 1 && !user.contact || !filter(user)) {
+                                        if (canAddGroupsOnly || !allowBots && user.bot || !allowSelf && user.self || !allowGlobalResults && b == 1 && !user.contact || HiddenUsers.excluded(user) || !filter(user)) {
                                             continue;
                                         }
                                         globalSearch.add(user);
@@ -256,7 +258,7 @@ public class SearchAdapterHelper {
                                         localServerSearch.add(chat);
                                         globalSearchMap.put(-chat.id, chat);
                                     } else if (user != null) {
-                                        if (canAddGroupsOnly || !allowBots && user.bot || !allowSelf && user.self || user.id == exceptDialogId || !filter(user)) {
+                                        if (canAddGroupsOnly || !allowBots && user.bot || !allowSelf && user.self || user.id == exceptDialogId || HiddenUsers.excluded(user) || !filter(user)) {
                                             continue;
                                         }
                                         localServerSearch.add(user);
@@ -405,9 +407,11 @@ public class SearchAdapterHelper {
 
     public void addGroupMembers(ArrayList<TLObject> participants) {
         groupSearch.clear();
-        groupSearch.addAll(participants);
+        groupSearchMap.clear();
         for (int a = 0, N = participants.size(); a < N; a++) {
             TLObject object = participants.get(a);
+            if (HiddenUsers.excluded(object)) continue;
+            groupSearch.add(object);
             if (object instanceof TLRPC.ChatParticipant) {
                 groupSearchMap.put(((TLRPC.ChatParticipant) object).user_id, object);
             } else if (object instanceof TLRPC.ChannelParticipant) {

@@ -8,6 +8,8 @@
 
 package org.telegram.messenger;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 import static org.telegram.messenger.NotificationsController.TYPE_CHANNEL;
@@ -11251,6 +11253,11 @@ public class MessagesController extends BaseController implements NotificationCe
             for (HashMap.Entry<Integer, ArrayList<PrintingUser>> threadEntry : threads.entrySet()) {
                 Integer threadId = threadEntry.getKey();
                 ArrayList<PrintingUser> arr = threadEntry.getValue();
+                if (HiddenUsers.enabled()) {
+                    arr = new ArrayList<>(arr);
+                    arr.removeIf(user -> HiddenUsers.mode(user.userId) != HiddenUsers.VISIBLE);
+                    if (arr.isEmpty()) continue;
+                }
 
                 LongSparseArray<CharSequence> newPrintingStrings = new LongSparseArray<>();
                 LongSparseArray<Integer> newPrintingStringsTypes = new LongSparseArray<>();
@@ -20623,6 +20630,8 @@ public class MessagesController extends BaseController implements NotificationCe
                             voipDebug.done(p.id, p.need_debug);
                         }
                         if (call instanceof TL_phone.phoneCallRequested) {
+                            long caller = call.participant_id == getUserConfig().getClientUserId() ? call.admin_id : call.participant_id;
+                            if (HiddenUsers.mode(caller) != HiddenUsers.VISIBLE) continue;
                             if (call.date + callRingTimeout / 1000 < getConnectionsManager().getCurrentTime()) {
                                 if (BuildVars.LOGS_ENABLED) {
                                     FileLog.d("ignoring too old call");
@@ -22136,7 +22145,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     if (uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.INSTANCE.getAutoMuteUnknown() && !senderUser.contact) {
                         addDialogToFolder(dialogId, 1, -1, 0);
                     }
-                    if (uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.INSTANCE.getAutoResponderEnabled()) {
+                    if (HiddenUsers.mode(dialogId) != HiddenUsers.HIDDEN && uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.INSTANCE.getAutoResponderEnabled()) {
                         long now = System.currentTimeMillis();
                         if (now - appProcessStartTime >= 10000L) {
                             MessageObject targetMsg = lastMessage != null ? lastMessage : messages.get(0);
@@ -22151,6 +22160,7 @@ public class MessagesController extends BaseController implements NotificationCe
                                             String replyText = uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.INSTANCE.getAutoResponderText();
                                             if (!android.text.TextUtils.isEmpty(replyText)) {
                                                 AndroidUtilities.runOnUIThread(() -> {
+                                                    if (HiddenUsers.messageMode(targetMsg) == HiddenUsers.HIDDEN) return;
                                                     SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(replyText, dialogId);
                                                     params.replyToMsg = targetMsg;
                                                     SendMessagesHelper.getInstance(currentAccount).sendMessage(params);

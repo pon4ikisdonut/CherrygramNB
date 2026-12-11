@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Cells;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import org.telegram.messenger.FileLog;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
@@ -224,7 +226,16 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
             this.allowEmojiStatus = allowEmojiStatus;
         }
     }
+    private TLRPC.User boundUser;
+
     public void setData(Object object, TLRPC.EncryptedChat ec, CharSequence n, CharSequence s, boolean needCount, boolean saved) {
+        boundUser = object instanceof TLRPC.User ? (TLRPC.User) object : null;
+        long hiddenId = HiddenUsers.userId(object);
+        if (HiddenUsers.mode(hiddenId) != HiddenUsers.VISIBLE) {
+            object = HiddenUsers.maskedUser(hiddenId);
+            n = HiddenUsers.label();
+            s = "";
+        }
         currentName = n;
         if (object instanceof TLRPC.User) {
             user = (TLRPC.User) object;
@@ -423,7 +434,7 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
     }
 
     public TLRPC.User getUser() {
-        return user;
+        return boundUser;
     }
 
     public TLRPC.Chat getChat() {

@@ -1,5 +1,8 @@
 package org.telegram.ui.Stories;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+import org.telegram.ui.ActionBar.AlertDialog;
+
 import static android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
@@ -369,7 +372,43 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
     public void open(Context context, TL_stories.StoryItem storyItem, ArrayList<Long> peerIds, int position, StoriesController.StoriesList storiesList, TL_stories.PeerStories userStories, PlaceProvider placeProvider, boolean reversed) {
         open(UserConfig.selectedAccount, context, storyItem, peerIds, position, storiesList, userStories, placeProvider, reversed);
     }
-    public void open(int account, Context context, TL_stories.StoryItem storyItem, ArrayList<Long> peerIds, int position, StoriesController.StoriesList storiesList, TL_stories.PeerStories userStories, PlaceProvider placeProvider, boolean reversed) {
+    public void open(int account, Context context, TL_stories.StoryItem storyItem, ArrayList<Long> requestedPeers, int position, StoriesController.StoriesList storiesList, TL_stories.PeerStories userStories, PlaceProvider placeProvider, boolean reversed) {
+        if (!isContextSafe(context)) {
+            doOnAnimationReadyRunnables.clear();
+            return;
+        }
+        if (requestedPeers != null && position >= 0 && position < requestedPeers.size()
+                && HiddenUsers.mode(requestedPeers.get(position)) == HiddenUsers.SPOILER) {
+            AlertDialog.Builder confirm = new AlertDialog.Builder(context);
+            confirm.setTitle(HiddenUsers.label());
+            confirm.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+            long selected = requestedPeers.get(position);
+            confirm.setPositiveButton(LocaleController.getString(R.string.Show), (d, which) -> {
+                if (requestedPeers.indexOf(selected) >= 0) {
+                    openVisiblePeers(account, context, storyItem, requestedPeers, requestedPeers.indexOf(selected), storiesList, userStories, placeProvider, reversed);
+                }
+            });
+            confirm.show();
+            return;
+        }
+        openVisiblePeers(account, context, storyItem, requestedPeers, position, storiesList, userStories, placeProvider, reversed);
+    }
+
+    private void openVisiblePeers(int account, Context context, TL_stories.StoryItem storyItem, ArrayList<Long> requestedPeers, int position, StoriesController.StoriesList storiesList, TL_stories.PeerStories userStories, PlaceProvider placeProvider, boolean reversed) {
+        final ArrayList<Long> peerIds;
+        if (HiddenUsers.enabled() && requestedPeers != null && position >= 0 && position < requestedPeers.size()) {
+            long selected = requestedPeers.get(position);
+            if (HiddenUsers.mode(selected) == HiddenUsers.HIDDEN) {
+                doOnAnimationReadyRunnables.clear();
+                return;
+            }
+            ArrayList<Long> visible = new ArrayList<>(requestedPeers);
+            visible.removeIf(id -> id != selected && HiddenUsers.mode(id) != HiddenUsers.VISIBLE);
+            peerIds = visible;
+            position = visible.indexOf(selected);
+        } else {
+            peerIds = requestedPeers;
+        }
         if (!isContextSafe(context)) {
             doOnAnimationReadyRunnables.clear();
             return;

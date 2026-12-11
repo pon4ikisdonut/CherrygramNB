@@ -1,5 +1,7 @@
 package org.telegram.ui.Cells;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
@@ -191,6 +193,10 @@ public class ReactedUserHolderView extends FrameLayout implements Theme.Colorabl
     }
 
     public void setUserReaction(TLRPC.User user, TLRPC.Chat chat, TLRPC.Reaction reaction, boolean like, long date, TL_stories.StoryItem storyItem, boolean isForward, boolean dateIsSeen, boolean animated) {
+        if (user != null && HiddenUsers.mode(user.id) != HiddenUsers.VISIBLE) {
+            user = HiddenUsers.maskedUser(user.id);
+            storyItem = null;
+        }
         TLObject u = user;
         if (u == null) {
             u = chat;

@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Cells;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
@@ -93,6 +95,7 @@ public class MentionCell extends LinearLayout {
     }
 
     public void setUser(TLRPC.User user) {
+        if (user != null && HiddenUsers.mode(user.id) != HiddenUsers.VISIBLE) user = HiddenUsers.maskedUser(user.id);
         resetEmojiSuggestion();
         if (user == null) {
             nameTextView.setText("");

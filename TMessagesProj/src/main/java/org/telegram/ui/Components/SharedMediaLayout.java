@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
@@ -1492,6 +1494,19 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             if (messagesDict[loadIndex].indexOfKey(messageObject.getId()) >= 0) {
                 return false;
             }
+            if (!enc) {
+                if (messageObject.getId() > 0) {
+                    max_id[loadIndex] = Math.min(messageObject.getId(), max_id[loadIndex]);
+                    min_id = Math.max(messageObject.getId(), min_id);
+                }
+            } else {
+                max_id[loadIndex] = Math.max(messageObject.getId(), max_id[loadIndex]);
+                min_id = Math.min(messageObject.getId(), min_id);
+            }
+            int mode = HiddenUsers.messageMode(messageObject);
+            if (mode == HiddenUsers.HIDDEN || mode == HiddenUsers.SPOILER && !messageObject.isPhoto() && !messageObject.isVideo()) {
+                return false;
+            }
             ArrayList<MessageObject> messageObjects = sectionArrays.get(messageObject.monthKey);
             if (messageObjects == null) {
                 messageObjects = new ArrayList<>();
@@ -1510,15 +1525,6 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 messages.add(messageObject);
             }
             messagesDict[loadIndex].put(messageObject.getId(), messageObject);
-            if (!enc) {
-                if (messageObject.getId() > 0) {
-                    max_id[loadIndex] = Math.min(messageObject.getId(), max_id[loadIndex]);
-                    min_id = Math.max(messageObject.getId(), min_id);
-                }
-            } else {
-                max_id[loadIndex] = Math.max(messageObject.getId(), max_id[loadIndex]);
-                min_id = Math.min(messageObject.getId(), min_id);
-            }
             if (!hasVideos && messageObject.isVideo()) {
                 hasVideos = true;
             }
@@ -2085,7 +2091,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         }
         chatUsersAdapter = new ChatUsersAdapter(context);
         if (topicId == 0) {
-            chatUsersAdapter.sortedUsers = sortedUsers;
+            chatUsersAdapter.sortedUsers = HiddenUsers.memberIndices(chatInfo, sortedUsers);
             chatUsersAdapter.chatInfo = initialTab == TAB_GROUPUSERS ? chatInfo : null;
         }
         storiesAdapter = new StoriesAdapter(context, false) {
@@ -6609,7 +6615,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         }
         if (topicId == 0) {
             chatUsersAdapter.chatInfo = chatInfo;
-            chatUsersAdapter.sortedUsers = sortedUsers;
+            chatUsersAdapter.sortedUsers = HiddenUsers.memberIndices(chatInfo, sortedUsers);
         }
         updateTabs(true);
         for (int a = 0; a < mediaPages.length; a++) {
@@ -10855,10 +10861,10 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
         @Override
         public int getItemCount() {
-            if (chatInfo != null && chatInfo.participants.participants.isEmpty()) {
+            if (chatInfo != null && sortedUsers.isEmpty()) {
                 return 1;
             }
-            return chatInfo != null ? chatInfo.participants.participants.size() : 0;
+            return chatInfo != null ? sortedUsers.size() : 0;
         }
 
         public void updateRank(long userId, String rank) {
@@ -10946,7 +10952,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
         @Override
         public int getItemViewType(int i) {
-            if (chatInfo != null && chatInfo.participants.participants.isEmpty()) {
+            if (chatInfo != null && sortedUsers.isEmpty()) {
                 return VIEW_TYPE_GROUPUSER_EMPTY;
             }
             return VIEW_TYPE_GROUPUSER;

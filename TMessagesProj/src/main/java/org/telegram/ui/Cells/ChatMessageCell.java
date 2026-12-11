@@ -11987,6 +11987,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                                  boolean topNear,
                                  boolean firstInChat,
                                  boolean lastInChatList) {
+        if (revealedHiddenMessage != null && revealedHiddenMessage != messageObject) setRevealedHiddenMessage(null);
         if (attachedToWindow && !frozen) {
             setMessageContent(messageObject, groupedMessages, bottomNear, topNear, firstInChat, lastInChatList);
         } else {
@@ -16205,7 +16206,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             currentNameBotVerificationId = 0;
             currentNameCherrygramStatus = 0;
             nameStatusViaExtra = 0;
-            if (uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.shouldHideUnderSpoiler(messageObject)) {
+            if (messageObject != revealedHiddenMessage && uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.shouldHideUnderSpoiler(messageObject)) {
                 currentNameString = LocaleController.getString("CG_HiddenUser", R.string.CG_HiddenUser);
                 currentNameStatus = null;
                 currentNameBotVerificationId = 0;
@@ -17234,6 +17235,13 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             h += reactionsLayoutInBubble.totalHeight;
         }
         return h;
+    }
+
+    private MessageObject revealedHiddenMessage;
+
+    public void setRevealedHiddenMessage(MessageObject message) {
+        revealedHiddenMessage = message;
+        avatarImage.setRevealedAvatarUser(message == null ? 0 : message.getSenderId());
     }
 
     public ImageReceiver getAvatarImage() {
@@ -24047,7 +24055,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     public boolean needDrawAvatar() {
-        if (uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.shouldHideUnderSpoiler(currentMessageObject)) {
+        if (currentMessageObject != revealedHiddenMessage && uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.shouldHideUnderSpoiler(currentMessageObject)) {
             return false;
         }
         if (isCompactIn()) {
@@ -24188,7 +24196,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private static final int NAME_AVATAR_COMPACT_SIZE = 16;
 
     private boolean needDrawAvatarIgnoringCompact() {
-        if (uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.shouldHideUnderSpoiler(currentMessageObject)) {
+        if (currentMessageObject != revealedHiddenMessage && uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.shouldHideUnderSpoiler(currentMessageObject)) {
             return false;
         }
         return (

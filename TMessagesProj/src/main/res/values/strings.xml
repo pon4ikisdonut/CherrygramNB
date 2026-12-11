@@ -11408,8 +11408,12 @@
     <string name="CGNB_HeaderUserHiding">👁️ User &amp; Message Hiding</string>
     <string name="CGNB_HideBlockedSpoilers">Hide blocked users behind spoilers</string>
     <string name="CGNB_HideBlockedSpoilersDesc">Blur and cover name, avatar and message text of blocked users with spoilers</string>
-    <string name="CGNB_HideByIdSpoiler">Hide users by ID behind spoilers</string>
-    <string name="CGNB_HideByIdSpoilerDesc">Cover name, avatar and messages under spoilers for specified user IDs without blocking them</string>
+    <string name="CGNB_HideByIdSpoiler">Partially hide users by ID</string>
+    <string name="CGNB_HideByIdSpoilerDesc">Cover profiles, messages and mentions. Tap to reveal. Notifications are muted.</string>
+    <string name="CGNB_UserVisibility">User visibility on this device</string>
+    <string name="CGNB_HidePartially">Hide behind a spoiler</string>
+    <string name="CGNB_HideFully">Hide completely</string>
+    <string name="CGNB_RevealHiddenUser">Hidden user · Tap to reveal</string>
     <string name="CGNB_HideByIdSpoilerEdit">Configure spoiler user IDs</string>
     <string name="CGNB_CompletelyHideUsers">Completely erase users by ID</string>
     <string name="CGNB_CompletelyHideUsersDesc">Completely remove specified users and their messages from view as if they never existed</string>

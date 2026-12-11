@@ -1,5 +1,7 @@
 package org.telegram.ui.Stories;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.content.Intent;
@@ -252,6 +254,7 @@ public class StoriesController {
     }
 
     public boolean hasStories(long dialogId) {
+        if (HiddenUsers.mode(dialogId) == HiddenUsers.HIDDEN) return false;
         if (CherrygramCoreConfig.INSTANCE.getHideStories() || uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.INSTANCE.getDisableStoriesTotal()) return false;
         if (dialogId == 0) {
             return false;
@@ -287,7 +290,7 @@ public class StoriesController {
 
     public boolean hasStories() {
         if (CherrygramCoreConfig.INSTANCE.getHideStories() || uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.INSTANCE.getDisableStoriesTotal()) return false;
-        return (dialogListStories != null && dialogListStories.size() > 0) || hasSelfStories();
+        return (dialogListStories != null && !getDialogListStories().isEmpty()) || hasSelfStories();
     }
 
     public void loadStories() {
@@ -733,7 +736,14 @@ public class StoriesController {
     }
 
     public ArrayList<TL_stories.PeerStories> getDialogListStories() {
-        return dialogListStories;
+        return visibleStories(dialogListStories);
+    }
+
+    private ArrayList<TL_stories.PeerStories> visibleStories(ArrayList<TL_stories.PeerStories> source) {
+        if (!HiddenUsers.enabled()) return source;
+        ArrayList<TL_stories.PeerStories> visible = new ArrayList<>(source);
+        visible.removeIf(stories -> HiddenUsers.mode(DialogObject.getPeerDialogId(stories.peer)) == HiddenUsers.HIDDEN);
+        return visible;
     }
 
     public TL_stories.PeerStories getStories(long peerId) {
@@ -1738,7 +1748,7 @@ public class StoriesController {
     }
 
     public ArrayList<TL_stories.PeerStories> getHiddenList() {
-        return hiddenListStories;
+        return visibleStories(hiddenListStories);
     }
 
     public int getUnreadStoriesCount(long dialogId) {

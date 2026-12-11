@@ -8,6 +8,8 @@
 
 package org.telegram.ui;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 import static org.telegram.ui.bots.AffiliateProgramFragment.percents;
@@ -332,6 +334,9 @@ public class ChatUsersActivity extends BaseFragment implements NotificationCente
     }
 
     private void updateRows() {
+        participants.removeIf(HiddenUsers::excluded);
+        contacts.removeIf(HiddenUsers::excluded);
+        bots.removeIf(HiddenUsers::excluded);
         currentChat = getMessagesController().getChat(chatId);
         if (currentChat == null) {
             return;

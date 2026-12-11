@@ -8,6 +8,8 @@
 
 package org.telegram.ui;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -11250,6 +11252,16 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @NonNull
     public ArrayList<TLRPC.Dialog> getDialogsArray(int currentAccount, int dialogsType, int folderId, boolean frozen) {
+        ArrayList<TLRPC.Dialog> source = getUnfilteredDialogsArray(currentAccount, dialogsType, folderId, frozen);
+        if (source == null || !uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.INSTANCE.getCompletelyHideUsersEnabled()) return source;
+        ArrayList<TLRPC.Dialog> visible = new ArrayList<>(source.size());
+        for (TLRPC.Dialog dialog : source) {
+            if (dialog != null && HiddenUsers.dialogMode(currentAccount, dialog.id) != HiddenUsers.HIDDEN) visible.add(dialog);
+        }
+        return visible;
+    }
+
+    public ArrayList<TLRPC.Dialog> getUnfilteredDialogsArray(int currentAccount, int dialogsType, int folderId, boolean frozen) {
         if (frozen && frozenDialogsList != null) {
             return frozenDialogsList;
         }

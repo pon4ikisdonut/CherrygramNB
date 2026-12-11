@@ -8,6 +8,9 @@
 
 package org.telegram.ui;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+import uz.unnarsx.cherrygram.chats.filters.HiddenUserScreen;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.lerp;
 import static org.telegram.messenger.LocaleController.formatPluralStringComma;
@@ -2781,6 +2784,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public boolean onFragmentCreate() {
+        if (!hiddenUserScreen.canOpen(this, arguments.getLong("user_id"))) return false;
         CherrygramChatsConfig.INSTANCE.setMessagesSearchFilter(CherrygramChatsConfig.FILTER_NONE);
 
         final long chatId = arguments.getLong("chat_id", 0);
@@ -2930,6 +2934,7 @@ public class ChatActivity extends BaseFragment implements
                     return false;
                 }
             }
+            if (!hiddenUserScreen.canOpen(this, currentEncryptedChat.user_id)) return false;
             currentUser = getMessagesController().getUser(currentEncryptedChat.user_id);
             if (currentUser == null) {
                 final CountDownLatch countDownLatch = new CountDownLatch(1);
@@ -29901,7 +29906,7 @@ public class ChatActivity extends BaseFragment implements
         String callLink = callLink(pinnedMessageObject);
         pinnedMessageButtonShown = botButton != null || !TextUtils.isEmpty(callLink);
         SharedPreferences preferences = MessagesController.getNotificationsSettings(currentAccount);
-        if ((threadMessageObject == null || isTopic) && (chatInfo == null && userInfo == null || pinned_msg_id == 0 || !pinnedMessageIds.isEmpty() && pinnedMessageIds.get(0) == preferences.getInt("pin_" + dialog_id, 0)) || isReport() || actionBar != null && (actionBar.isActionModeShowed() || actionBar.isSearchFieldVisible())) {
+        if (HiddenUsers.messageMode(pinnedMessageObject) != HiddenUsers.VISIBLE || (threadMessageObject == null || isTopic) && (chatInfo == null && userInfo == null || pinned_msg_id == 0 || !pinnedMessageIds.isEmpty() && pinnedMessageIds.get(0) == preferences.getInt("pin_" + dialog_id, 0)) || isReport() || actionBar != null && (actionBar.isActionModeShowed() || actionBar.isSearchFieldVisible())) {
             changed = hidePinnedMessageView(animated);
         } else {
             if (pinnedMessageView == null) {
@@ -31344,6 +31349,11 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        if (!hiddenUserScreen.canStay(currentEncryptedChat == null ? dialog_id : currentEncryptedChat.user_id)) {
+            if (fragmentView != null) fragmentView.setVisibility(View.INVISIBLE);
+            AndroidUtilities.runOnUIThread(this::finishFragment);
+            return;
+        }
         checkShowBlur(false);
         activityResumeTime = System.currentTimeMillis();
         if (openImport && getSendMessagesHelper().getImportingHistory(dialog_id) != null) {
@@ -38698,6 +38708,8 @@ public class ChatActivity extends BaseFragment implements
 
     private boolean hasSendingMessagesInBotForum;
 
+    private final HiddenUserScreen hiddenUserScreen = new HiddenUserScreen();
+
     public class ChatActivityAdapter extends RecyclerAnimationScrollHelper.AnimatableAdapter {
 
         private Context mContext;
@@ -38714,6 +38726,11 @@ public class ChatActivity extends BaseFragment implements
         private int userNameTimeRow = -5;
 
         private int botForumStartThreadRow = -5;
+
+        private static final int HIDDEN_MESSAGE_ROW = 20;
+        private static final int SPOILER_MESSAGE_ROW = 21;
+        private final java.util.Set<MessageObject> revealedMessages =
+                java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
         public int messagesStartRow;
         private int messagesEndRow;
@@ -38933,7 +38950,18 @@ public class ChatActivity extends BaseFragment implements
         @Override
         public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
             View view = null;
-            if (viewType == 0) {
+            if (viewType == SPOILER_MESSAGE_ROW) {
+                TextView cover = new TextView(mContext);
+                cover.setText(LocaleController.getString(R.string.CGNB_RevealHiddenUser));
+                cover.setGravity(Gravity.CENTER);
+                cover.setPadding(dp(8), dp(12), dp(8), dp(12));
+                cover.setTextColor(Theme.getColor(Theme.key_chat_serviceText, themeDelegate));
+                cover.setBackground(Theme.createRoundRectDrawable(dp(12), Theme.getColor(Theme.key_chat_serviceBackground, themeDelegate)));
+                view = cover;
+            } else if (viewType == HIDDEN_MESSAGE_ROW) {
+                view = new View(mContext);
+                view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            } else if (viewType == 0) {
                 view = new ChatMessageCell(mContext, currentAccount, true, sharedResources, themeDelegate);
                 ChatMessageCell chatMessageCell = (ChatMessageCell) view;
                 chatMessageCell.setResourcesProvider(themeDelegate);
@@ -39327,12 +39355,27 @@ public class ChatActivity extends BaseFragment implements
             } else {
                 view = new View(mContext);
             }
-            view.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT));
+            view.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT,
+                    viewType == HIDDEN_MESSAGE_ROW ? 0 : RecyclerView.LayoutParams.WRAP_CONTENT));
             return new RecyclerListView.Holder(view);
         }
 
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
+            if (holder.getItemViewType() == HIDDEN_MESSAGE_ROW) return;
+            if (holder.getItemViewType() == SPOILER_MESSAGE_ROW) {
+                MessageObject item = getMessages().get(position - messagesStartRow);
+                holder.itemView.setOnClickListener(v -> {
+                    int index = holder.getAdapterPosition();
+                    if (index >= messagesStartRow && index < messagesEndRow
+                            && getMessages().get(index - messagesStartRow) == item
+                            && HiddenUsers.messageMode(item) == HiddenUsers.SPOILER) {
+                        revealedMessages.add(item);
+                        notifyItemChanged(index);
+                    }
+                });
+                return;
+            }
             if (position == botInfoRow || position == botInfoEmptyRow) {
                 BotHelpCell helpView = (BotHelpCell) holder.itemView;
                 if (UserObject.isReplyUser(currentUser)) {
@@ -39407,6 +39450,7 @@ public class ChatActivity extends BaseFragment implements
 
                 if (view instanceof ChatMessageCell) {
                     final ChatMessageCell messageCell = (ChatMessageCell) view;
+                    messageCell.setRevealedHiddenMessage(revealedMessages.contains(message) ? message : null);
                     MessageObject.GroupedMessages groupedMessages = getValidGroupedMessage(message);
                     messageCell.isChat = currentChat != null || UserObject.isUserSelf(currentUser) || UserObject.isReplyUser(currentUser) || (chatMode == MODE_SEARCH);
                     messageCell.setSponsoredMessageVisible(true, false);
@@ -39991,7 +40035,17 @@ public class ChatActivity extends BaseFragment implements
                 } else {
                     messages = ChatActivity.this.messages;
                 }
-                return messages.get(position - messagesStartRow).contentType;
+                MessageObject item = messages.get(position - messagesStartRow);
+                if (item.isDateObject && uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.INSTANCE.getCompletelyHideUsersEnabled()) {
+                    ArrayList<MessageObject> day = messagesByDays.get(item.dateKey);
+                    if (day != null && !day.isEmpty() && day.stream().allMatch(m -> HiddenUsers.messageMode(m) == HiddenUsers.HIDDEN)) {
+                        return HIDDEN_MESSAGE_ROW;
+                    }
+                }
+                int mode = HiddenUsers.messageMode(item);
+                if (mode == HiddenUsers.HIDDEN) return HIDDEN_MESSAGE_ROW;
+                if (mode == HiddenUsers.SPOILER && !revealedMessages.contains(item)) return SPOILER_MESSAGE_ROW;
+                return item.contentType;
             } else if (position == botInfoRow) {
                 return 3;
             } else if (position == userInfoRow) {
@@ -40006,6 +40060,7 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public void onViewAttachedToWindow(RecyclerView.ViewHolder holder) {
+            if (holder.getItemViewType() == HIDDEN_MESSAGE_ROW || holder.getItemViewType() == SPOILER_MESSAGE_ROW) return;
             if (holder.itemView instanceof ChatMessageCell || holder.itemView instanceof ChatActionCell) {
                 invalidateMessagesVisiblePart();
             }
@@ -40418,7 +40473,7 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
-            return false;
+            return holder.getItemViewType() == SPOILER_MESSAGE_ROW;
         }
     }
 

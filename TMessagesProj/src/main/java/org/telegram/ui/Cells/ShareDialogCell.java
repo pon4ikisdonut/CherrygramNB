@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Cells;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
@@ -206,6 +208,7 @@ public class ShareDialogCell extends FrameLayout implements NotificationCenter.N
     }
 
     public void setDialog(long uid, boolean checked, CharSequence name) {
+        if (HiddenUsers.mode(uid) != HiddenUsers.VISIBLE) name = HiddenUsers.label();
         avatarDrawable.setScaleSize(1f);
         if (uid == Long.MAX_VALUE) {
             nameTextView.setText(repostToCustomName());

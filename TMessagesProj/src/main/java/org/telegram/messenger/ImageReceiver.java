@@ -8,6 +8,8 @@
 
 package org.telegram.messenger;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import static org.telegram.messenger.ImageLoader.getHttpUrlExtension;
 
 import android.graphics.Bitmap;
@@ -415,6 +417,12 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
         setImage(imageLocation, imageFilter, thumbLocation, thumbFilter, null, size, ext, parentObject, cacheType);
     }
 
+    private long revealedAvatarUser;
+
+    public void setRevealedAvatarUser(long userId) {
+        revealedAvatarUser = userId;
+    }
+
     public void setForUserOrChat(TLObject object, Drawable avatarDrawable) {
         setForUserOrChat(object, avatarDrawable, null);
     }
@@ -423,6 +431,16 @@ public class ImageReceiver implements NotificationCenter.NotificationCenterDeleg
     }
 
     public void setForUserOrChat(TLObject object, Drawable avatarDrawable, Object parentObject, boolean animationEnabled, int vectorType, boolean big) {
+        if (object instanceof TLRPC.User) {
+            long userId = ((TLRPC.User) object).id;
+            int mode = HiddenUsers.mode(userId);
+            if (mode == HiddenUsers.HIDDEN || mode == HiddenUsers.SPOILER && userId != revealedAvatarUser) {
+                AvatarDrawable mask = new AvatarDrawable();
+                mask.setAvatarType(AvatarDrawable.AVATAR_TYPE_ANONYMOUS);
+                setImageBitmap(mask);
+                return;
+            }
+        }
         if (parentObject == null) {
             parentObject = object;
         }

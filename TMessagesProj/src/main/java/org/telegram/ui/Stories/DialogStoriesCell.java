@@ -1,5 +1,7 @@
 package org.telegram.ui.Stories;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -1552,7 +1554,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
             isFail = storiesController.isLastUploadingFailed(dialogId);
             TLObject object;
             if (dialogId > 0) {
-                object = user = MessagesController.getInstance(currentAccount).getUser(dialogId);
+                object = user = HiddenUsers.displayUser(MessagesController.getInstance(currentAccount).getUser(dialogId));
                 chat = null;
             } else {
                 object = chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);

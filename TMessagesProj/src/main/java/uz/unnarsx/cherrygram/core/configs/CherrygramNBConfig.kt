@@ -3,6 +3,7 @@ package uz.unnarsx.cherrygram.core.configs
 import android.app.Activity
 import android.content.SharedPreferences
 import org.telegram.messenger.ApplicationLoader
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers
 import uz.unnarsx.cherrygram.preferences.boolean
 import uz.unnarsx.cherrygram.preferences.int
 import uz.unnarsx.cherrygram.preferences.string
@@ -56,10 +57,6 @@ object CherrygramNBConfig {
         if (saved.isNotEmpty()) {
             saved.split(",").mapNotNull { it.trim().toLongOrNull() }.forEach { hiddenDialogsSet.add(it) }
         }
-        cachedSpoilerListRaw = null
-        cachedSpoilerIds = emptySet()
-        cachedCompletelyHiddenListRaw = null
-        cachedCompletelyHiddenIds = emptySet()
     }
 
     fun isDialogHidden(dialogId: Long): Boolean {
@@ -104,43 +101,49 @@ object CherrygramNBConfig {
     var completelyHideUsersEnabled by sharedPreferences.boolean("nb_completely_hide_users_enabled", false)
     var completelyHideUsersList by sharedPreferences.string("nb_completely_hide_users_list", "")
 
-    @Volatile
-    private var cachedSpoilerListRaw: String? = null
-    @Volatile
-    private var cachedSpoilerIds: Set<Long> = emptySet()
+    private class IdList {
+        @Volatile private var snapshot = Pair("", emptySet<Long>())
 
-    @Volatile
-    private var cachedCompletelyHiddenListRaw: String? = null
-    @Volatile
-    private var cachedCompletelyHiddenIds: Set<Long> = emptySet()
-
-    private fun parseIdSet(raw: String?): Set<Long> {
-        if (raw.isNullOrBlank()) return emptySet()
-        return raw.split(",", ";", " ", "\n")
-            .mapNotNull { it.trim().toLongOrNull() }
-            .toHashSet()
+        fun contains(raw: String, id: Long): Boolean {
+            val current = snapshot
+            if (current.first == raw) return id in current.second
+            val ids = raw.split(idSeparators).mapNotNull { it.toLongOrNull() }
+                .filter { it > 0L }.toSet()
+            snapshot = raw to ids
+            return id in ids
+        }
     }
 
-    @JvmStatic
-    fun isUserSpoilerHidden(userId: Long): Boolean {
-        if (!hideUsersByIdSpoilerEnabled || userId == 0L) return false
-        val list = hideUsersByIdSpoilerList
-        if (list != cachedSpoilerListRaw) {
-            cachedSpoilerIds = parseIdSet(list)
-            cachedSpoilerListRaw = list
-        }
-        return cachedSpoilerIds.contains(userId)
-    }
+    private val idSeparators = Regex("[,;\\s]+")
+    private val partialIds = IdList()
+    private val fullIds = IdList()
 
     @JvmStatic
-    fun isUserCompletelyHidden(userId: Long): Boolean {
-        if (!completelyHideUsersEnabled || userId == 0L) return false
-        val list = completelyHideUsersList
-        if (list != cachedCompletelyHiddenListRaw) {
-            cachedCompletelyHiddenIds = parseIdSet(list)
-            cachedCompletelyHiddenListRaw = list
+    fun isUserSpoilerHidden(userId: Long) =
+        userId > 0 && hideUsersByIdSpoilerEnabled && partialIds.contains(hideUsersByIdSpoilerList, userId)
+
+    @JvmStatic
+    fun isUserCompletelyHidden(userId: Long) =
+        userId > 0 && completelyHideUsersEnabled && fullIds.contains(completelyHideUsersList, userId)
+
+    @JvmStatic
+    fun setUserHidingMode(userId: Long, mode: Int) {
+        if (userId <= 0 || mode !in HiddenUsers.VISIBLE..HiddenUsers.HIDDEN) return
+        fun updated(raw: String, include: Boolean): String {
+            val ids = raw.split(idSeparators).mapNotNull { it.toLongOrNull() }.toMutableSet()
+            ids.remove(userId)
+            if (include) ids.add(userId)
+            return ids.joinToString(", ")
         }
-        return cachedCompletelyHiddenIds.contains(userId)
+        val partial = mode == HiddenUsers.SPOILER
+        val full = mode == HiddenUsers.HIDDEN
+        sharedPreferences.edit()
+            .putString("nb_hide_users_by_id_spoiler_list", updated(hideUsersByIdSpoilerList, partial))
+            .putString("nb_completely_hide_users_list", updated(completelyHideUsersList, full))
+            .apply {
+                if (partial) putBoolean("nb_hide_users_by_id_spoiler_enabled", true)
+                if (full) putBoolean("nb_completely_hide_users_enabled", true)
+            }.apply()
     }
 
     @JvmStatic

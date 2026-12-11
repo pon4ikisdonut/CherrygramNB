@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Adapters;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import static org.telegram.messenger.LocaleController.formatPluralString;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -1268,7 +1270,8 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             fromDialog.pinnedNum = toDialog.pinnedNum;
             toDialog.pinnedNum = oldNum;
         }
-        Collections.swap(dialogs, fromIndex, toIndex);
+        ArrayList<TLRPC.Dialog> source = parentFragment.getUnfilteredDialogsArray(currentAccount, dialogsType, folderId, false);
+        Collections.swap(source, source.indexOf(fromDialog), source.indexOf(toDialog));
         updateList(null);
     }
 
@@ -1666,7 +1669,8 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
 
         ArrayList<TLRPC.Dialog> array;
         if (communityId != 0) {
-            array = messagesController.getDialogsByCommunity(communityId);
+            array = new ArrayList<>(messagesController.getDialogsByCommunity(communityId));
+            array.removeIf(d -> HiddenUsers.dialogMode(currentAccount, d.id) == HiddenUsers.HIDDEN);
         } else {
             array = parentFragment.getDialogsArray(currentAccount, dialogsType, folderId, dialogsListFrozen);
             if (array == null) {
@@ -1687,7 +1691,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                 long selfId = UserConfig.getInstance(currentAccount).clientUserId;
                 for (int a = 0, N = onlineContacts.size(); a < N; a++) {
                     long userId = onlineContacts.get(a).user_id;
-                    if (userId == selfId || messagesController.dialogs_dict.get(userId) != null) {
+                    if (HiddenUsers.mode(userId) == HiddenUsers.HIDDEN || userId == selfId || messagesController.dialogs_dict.get(userId) != null) {
                         onlineContacts.remove(a);
                         a--;
                         N--;

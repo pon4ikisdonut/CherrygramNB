@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import android.content.Context;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
@@ -103,11 +105,11 @@ public class ReactedHeaderView extends FrameLayout {
         public int date = 0;
 
         public UserSeen(TLRPC.User user) {
-            this.user = user;
+            this.user = HiddenUsers.displayUser(user);
             dialogId = user.id;
         }
         public UserSeen(TLObject user, int date) {
-            this.user = user;
+            this.user = user instanceof TLRPC.User ? HiddenUsers.displayUser((TLRPC.User) user) : user;
             this.date = date;
             if (user instanceof TLRPC.User) {
                 dialogId = ((TLRPC.User) user).id;
@@ -158,6 +160,7 @@ public class ReactedHeaderView extends FrameLayout {
 
                         List<UserSeen> usersRes = new ArrayList<>();
                         Runnable callback = () -> {
+                            usersRes.removeIf(p -> HiddenUsers.mode(p.dialogId) == HiddenUsers.HIDDEN);
                             seenUsers.addAll(usersRes);
                             for (UserSeen p : usersRes) {
                                 boolean hasSame = false;
@@ -274,6 +277,7 @@ public class ReactedHeaderView extends FrameLayout {
                         iconView.animate().alpha(1f).start();
                     }
                     for (TLRPC.User u : list.users) {
+                        if (HiddenUsers.excluded(u)) continue;
                         if (message.messageOwner.from_id != null && u.id != message.messageOwner.from_id.user_id) {
                             boolean hasSame = false;
                             for (int i = 0; i < users.size(); i++) {

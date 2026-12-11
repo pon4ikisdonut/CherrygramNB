@@ -1,5 +1,7 @@
 package org.telegram.ui;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
@@ -137,6 +139,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 	private boolean loading;
 	private boolean firstLoaded;
 	private boolean endReached;
+	private int nextCallOffset;
 
 	private ArrayList<Long> activeGroupCalls;
 
@@ -260,6 +263,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 			}
 			ArrayList<MessageObject> arr = (ArrayList<MessageObject>) args[1];
 			for (MessageObject msg : arr) {
+				if (HiddenUsers.messageMode(msg) == HiddenUsers.HIDDEN) continue;
 				if (msg.messageOwner.action instanceof TLRPC.TL_messageActionPhoneCall) {
 					long fromId = msg.getFromChatId();
 					long userID = fromId == getUserConfig().getClientUserId() ? msg.messageOwner.peer_id.user_id : fromId;
@@ -504,7 +508,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 					if (i > 0) {
 						sb.append(", ");
 					}
-					sb.append(DialogObject.getShortName(row.users.get(i)));
+					sb.append(DialogObject.getShortName(HiddenUsers.displayUser(row.users.get(i))));
 				}
 				if (row.users.size() > 3) {
 					sb.append(" ");
@@ -807,8 +811,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 				if (visibleItemCount > 0) {
 					int totalItemCount = listView.adapter.getItemCount();
 					if (!endReached && !loading && !calls.isEmpty() && firstVisibleItem + visibleItemCount >= totalItemCount - 5) {
-						final CallLogRow row = calls.get(calls.size() - 1);
-						AndroidUtilities.runOnUIThread(() -> getCalls(row.calls.get(row.calls.size() - 1).id, 100));
+						AndroidUtilities.runOnUIThread(() -> getCalls(nextCallOffset, 100));
 					}
 				}
 
@@ -1220,10 +1223,14 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 				MessagesController.getInstance(currentAccount).putUsers(msgs.users, false);
 				MessagesController.getInstance(currentAccount).putChats(msgs.chats, false);
 				endReached = msgs.messages.isEmpty();
+                if (!endReached) {
+                    nextCallOffset = msgs.messages.get(msgs.messages.size() - 1).id;
+                    endReached = nextCallOffset == max_id;
+                }
 				CallLogRow currentRow = !calls.isEmpty() ? calls.get(calls.size() - 1) : null;
 				for (int a = 0; a < msgs.messages.size(); a++) {
 					TLRPC.Message msg = msgs.messages.get(a);
-					if (msg.action == null || msg.action instanceof TLRPC.TL_messageActionHistoryClear) {
+					if (HiddenUsers.authorMode(currentAccount, msg) == HiddenUsers.HIDDEN || msg.action == null || msg.action instanceof TLRPC.TL_messageActionHistoryClear) {
 						continue;
 					}
 					long fromId = MessageObject.getFromChatId(msg);
@@ -1331,6 +1338,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 				resumeDelayedFragmentAnimation();
 			}
 			firstLoaded = true;
+			if (calls.isEmpty() && !endReached) getCalls(nextCallOffset, count);
 			otherItem.setVisibility(calls.isEmpty() ? View.GONE : View.VISIBLE);
 			if (emptyView != null) {
 				emptyView.showTextView();

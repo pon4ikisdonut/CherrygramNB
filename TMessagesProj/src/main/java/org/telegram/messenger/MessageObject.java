@@ -8,6 +8,8 @@
 
 package org.telegram.messenger;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.find;
 import static org.telegram.messenger.AndroidUtilities.replaceTags;
@@ -1436,7 +1438,7 @@ public class MessageObject {
             boolean blocked = false;
             for (int a = (reversed ? count - 1 : 0); (reversed ? a >= 0 : a < count);) {
                 MessageObject messageObject = messages.get(a);
-                blocked = blocked || messageObject.shouldBlockMessage();
+                blocked = blocked || messageObject.isBlockedByMessageFilter();
                 if (a == (reversed ? count - 1 : 0)) {
                     messageObject.isOutOwnerCached = null;
                     isOut = messageObject.isOutOwner();
@@ -14012,6 +14014,10 @@ public class MessageObject {
     public AdsGramResponse.BannerData bannerData;
 
     public boolean shouldBlockMessage() {
+        return HiddenUsers.messageMode(this) == HiddenUsers.HIDDEN || isBlockedByMessageFilter();
+    }
+
+    private boolean isBlockedByMessageFilter() {
         if (messageBlocked == null) {
             messageBlocked = MessagesFilterHelper.INSTANCE.shouldBlockMessage(this);
         }
@@ -14037,7 +14043,7 @@ public class MessageObject {
     }
 
     public boolean hasMediaSpoilersCG(boolean notifications) {
-        if (uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.shouldHideUnderSpoiler(this)) {
+        if (HiddenUsers.messageMode(this) != HiddenUsers.VISIBLE || uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.shouldHideUnderSpoiler(this)) {
             return true;
         }
         long chatID;

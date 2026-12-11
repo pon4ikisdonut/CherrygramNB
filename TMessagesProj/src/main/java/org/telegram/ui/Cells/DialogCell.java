@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Cells;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.LocaleController.getString;
@@ -2358,6 +2360,23 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     nameString = getString(R.string.HiddenName);
                 }
             }
+        }
+
+        int peerMode = HiddenUsers.dialogMode(currentAccount, currentDialogId);
+        int previewMode = Math.max(peerMode, HiddenUsers.messageMode(message));
+        if (peerMode != HiddenUsers.VISIBLE) {
+            nameString = HiddenUsers.label();
+            drawVerified = drawPremium = drawBotVerified = false;
+            drawCherrygramStatus = drawCherrygramStatusOnly = false;
+            drawScam = 0;
+            typingString = "";
+        }
+        if (previewMode != HiddenUsers.VISIBLE) {
+            messageString = previewMode == HiddenUsers.HIDDEN ? "" : HiddenUsers.label();
+            messageNameString = null;
+            buttonString = null;
+            thumbsCount = 0;
+            hasVideoThumb = false;
         }
 
         int timeWidth;
@@ -5668,6 +5687,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
     @Override
     public void onPopulateAccessibilityEvent(AccessibilityEvent event) {
+        if (HiddenUsers.dialogMode(currentAccount, currentDialogId) != HiddenUsers.VISIBLE || HiddenUsers.messageMode(message) != HiddenUsers.VISIBLE) {
+            event.getText().add(HiddenUsers.label());
+            return;
+        }
         super.onPopulateAccessibilityEvent(event);
         StringBuilder sb = new StringBuilder();
         if (titleOverride != null) {

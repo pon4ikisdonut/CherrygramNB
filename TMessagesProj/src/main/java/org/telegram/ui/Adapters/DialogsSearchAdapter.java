@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Adapters;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
@@ -153,6 +155,10 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     private int lastGlobalSearchId;
     private int lastLocalSearchId;
     private int lastMessagesSearchId;
+    private MessageObject globalSearchCursor;
+    private int forumSearchOffset;
+    private int forumCursorSearchId = -1;
+    private int globalCursorSearchId = -1;
     private int dialogsType;
     private DefaultItemAnimator itemAnimator;
     private SearchAdapterHelper searchAdapterHelper;
@@ -212,6 +218,14 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         long getSearchForumDialogId();
     }
 
+    public static ArrayList<TLRPC.TL_topPeer> visibleHints(int account) {
+        ArrayList<TLRPC.TL_topPeer> hints = MediaDataController.getInstance(account).hints;
+        if (!uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.INSTANCE.getCompletelyHideUsersEnabled()) return hints;
+        ArrayList<TLRPC.TL_topPeer> visible = new ArrayList<>(hints);
+        visible.removeIf(hint -> HiddenUsers.mode(hint.peer.user_id) == HiddenUsers.HIDDEN);
+        return visible;
+    }
+
     public static class CategoryAdapterRecycler extends RecyclerListView.SelectionAdapter {
 
         private final Context mContext;
@@ -252,7 +266,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
             HintDialogCell cell = (HintDialogCell) holder.itemView;
 
-            TLRPC.TL_topPeer peer = MediaDataController.getInstance(currentAccount).hints.get(position);
+            TLRPC.TL_topPeer peer = visibleHints(currentAccount).get(position);
             TLRPC.Dialog dialog = new TLRPC.TL_dialog();
             TLRPC.Chat chat = null;
             TLRPC.User user = null;
@@ -279,11 +293,12 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
 
         @Override
         public int getItemCount() {
-            return MediaDataController.getInstance(currentAccount).hints.size();
+            return visibleHints(currentAccount).size();
         }
     }
 
     private boolean filter(Object obj) {
+        if (HiddenUsers.excluded(obj)) return false;
         if (dialogsType != DialogsActivity.DIALOGS_TYPE_START_ATTACH_BOT) {
             return true;
         }
@@ -425,8 +440,8 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         req.q = query;
         req.filter = new TLRPC.TL_inputMessagesFilterEmpty();
         req.peer = MessagesController.getInstance(currentAccount).getInputPeer(dialogId);
-        if (query.equals(lastMessagesSearchString) && !searchForumResultMessages.isEmpty()) {
-            req.add_offset = searchForumResultMessages.size();
+        if (query.equals(lastMessagesSearchString) && searchId == forumCursorSearchId) {
+            req.add_offset = forumSearchOffset;
         }
         lastMessagesSearchString = query;
         final int currentReqId = ++lastForumReqId;
@@ -460,6 +475,8 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                         MessagesStorage.getInstance(currentAccount).putUsersAndChats(res.users, res.chats, true, true);
                         MessagesController.getInstance(currentAccount).putUsers(res.users, false);
                         MessagesController.getInstance(currentAccount).putChats(res.chats, false);
+                        forumCursorSearchId = searchId;
+                        forumSearchOffset = req.add_offset + res.messages.size();
                         if (req.add_offset == 0) {
                             searchForumResultMessages.clear();
                         }
@@ -471,7 +488,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                             if (maxId != 0 && message.id <= maxId) {
                                 continue;
                             }
-                            searchForumResultMessages.add(messageObjects.get(a));
+                            if (HiddenUsers.messageMode(messageObjects.get(a)) != HiddenUsers.HIDDEN) searchForumResultMessages.add(messageObjects.get(a));
                         }
                         searchWas = true;
                         localMessagesSearchEndReached = res.messages.size() != 20;
@@ -562,8 +579,8 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         if (!query.equals(lastMessagesSearchString)) {
             forceLoadingMessages = false;
         }
-        if (query.equals(lastMessagesSearchString) && lastMessagesSearchFilterFlags == currentMessagesFilter.flags && !searchResultMessages.isEmpty() && lastMessagesSearchId == lastSearchId) {
-            MessageObject lastMessage = searchResultMessages.get(searchResultMessages.size() - 1);
+        if (query.equals(lastMessagesSearchString) && lastMessagesSearchFilterFlags == currentMessagesFilter.flags && globalSearchCursor != null && globalCursorSearchId == lastSearchId) {
+            MessageObject lastMessage = globalSearchCursor;
             req.offset_id = lastMessage.getId();
             req.offset_rate = nextSearchRate;
             long id = MessageObject.getPeerId(lastMessage.messageOwner.peer_id);
@@ -632,6 +649,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                                 continue;
                             }
                             MessageObject msg = messageObjects.get(a);
+                            if (HiddenUsers.messageMode(msg) == HiddenUsers.HIDDEN) continue;
                             if (!searchForumResultMessages.isEmpty()) {
                                 boolean foundDuplicate = false;
                                 for (int i = 0; i < searchForumResultMessages.size(); ++i) {
@@ -654,6 +672,8 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                             }
                         }
                         searchWas = true;
+                        globalCursorSearchId = searchId;
+                        globalSearchCursor = messageObjects.isEmpty() ? null : messageObjects.get(messageObjects.size() - 1);
                         messagesSearchEndReached = res.messages.size() != 20;
                         if (searchId > 0) {
                             lastMessagesSearchId = searchId;
@@ -1013,6 +1033,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             for (int i = 0; i < result.size(); ++i) {
                 if (!filter(result.get(i))) {
                     result.remove(i);
+                    names.remove(i);
                     i--;
                 }
             }
@@ -1726,7 +1747,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     }
 
     private boolean hasHints() {
-        return !searchWas && !MediaDataController.getInstance(currentAccount).hints.isEmpty() && (dialogsType != DialogsActivity.DIALOGS_TYPE_START_ATTACH_BOT || dialogsActivity.allowUsers);
+        return !searchWas && !visibleHints(currentAccount).isEmpty() && (dialogsType != DialogsActivity.DIALOGS_TYPE_START_ATTACH_BOT || dialogsActivity.allowUsers);
     }
 
     private int messagesSectionPosition = -1;

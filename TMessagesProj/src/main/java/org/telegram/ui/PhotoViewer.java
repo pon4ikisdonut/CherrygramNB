@@ -8,6 +8,8 @@
 
 package org.telegram.ui;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -1285,7 +1287,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     public void addPhoto(MessageObject message, int classGuid) {
-        if (classGuid != this.classGuid) {
+        if (HiddenUsers.messageMode(message) != HiddenUsers.VISIBLE || classGuid != this.classGuid) {
             return;
         }
 
@@ -4395,7 +4397,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     int added = 0;
                     for (int a = 0; a < arr.size(); a++) {
                         MessageObject message = arr.get(a);
-                        if (message.isHiddenSensitive())
+                        if (HiddenUsers.messageMode(message) != HiddenUsers.VISIBLE || message.isHiddenSensitive())
                             continue;
                         if (imagesByIdsTemp[loadIndex].indexOfKey(message.getId()) < 0) {
                             imagesByIdsTemp[loadIndex].put(message.getId(), message);
@@ -4462,6 +4464,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     int added = 0;
                     for (int i = 0; i < arr.size(); i++) {
                         MessageObject message = arr.get(fromStart ? arr.size() - 1 - i : i);
+                        if (HiddenUsers.messageMode(message) != HiddenUsers.VISIBLE) continue;
                         if (imagesByIds[loadIndex].indexOfKey(message.getId()) < 0) {
                             added++;
                             if (opennedFromMedia) {
@@ -14349,7 +14352,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         } else if (messages != null) {
             for (int i = 0; i < messages.size(); ++i) {
                 final MessageObject msg = messages.get(i);
-                if (i == index || !msg.isHiddenSensitive()) {
+                if (i == index || !msg.isHiddenSensitive() && HiddenUsers.messageMode(msg) == HiddenUsers.VISIBLE) {
                     if (i == index) {
                         index = imagesArr.size();
                     }
@@ -17603,6 +17606,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private NotificationCenter.ObserversGroup observersGroup;
 
     public boolean openPhoto(final MessageObject messageObject, final TLRPC.FileLocation fileLocation, final ImageLocation imageLocation, final ImageLocation videoLocation, final ArrayList<MessageObject> messages, final ArrayList<SecureDocument> documents, final ArrayList<Object> photos, final int index, final PhotoViewerProvider provider, ChatActivity chatActivity, long dialogId, long mDialogId, long topicId, boolean fullScreenVideo, PageBlocksAdapter pageBlocksAdapter, Integer embedSeekTime) {
+        MessageObject selected = messages != null && index >= 0 && index < messages.size() ? messages.get(index) : messageObject;
+        if (HiddenUsers.messageMode(selected) == HiddenUsers.HIDDEN) return false;
         if (parentActivity == null || isVisible || provider == null && checkAnimation() || messageObject == null && fileLocation == null && messages == null && photos == null && documents == null && imageLocation == null && pageBlocksAdapter == null) {
             return false;
         }

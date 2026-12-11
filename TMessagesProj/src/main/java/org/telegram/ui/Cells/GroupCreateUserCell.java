@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Cells;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import org.telegram.messenger.FileLog;
@@ -210,6 +212,11 @@ public class GroupCreateUserCell extends FrameLayout implements Theme.Colorable 
     }
 
     public void setObject(Object object, CharSequence name, CharSequence status) {
+        long hiddenId = HiddenUsers.userId(object);
+        if (HiddenUsers.mode(hiddenId) != HiddenUsers.VISIBLE) {
+            name = HiddenUsers.label();
+            status = "";
+        }
         currentObject = object;
         currentStatus = status;
         currentName = name;
@@ -431,7 +438,7 @@ public class GroupCreateUserCell extends FrameLayout implements Theme.Colorable 
             }
 
             if (currentObject instanceof TLRPC.User) {
-                TLRPC.User currentUser = (TLRPC.User) currentObject;
+                TLRPC.User currentUser = HiddenUsers.displayUser((TLRPC.User) currentObject);
                 if (showSelfAsSaved && UserObject.isUserSelf(currentUser)) {
                     nameTextView.setText(LocaleController.getString(R.string.SavedMessages), true);
                     statusTextView.setText(null);

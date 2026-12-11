@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Adapters;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -82,6 +84,52 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
         isAdmin = flags != 0;
         isChannel = flags == 2;
         this.fragment = fragment;
+        refreshHiddenContacts();
+    }
+
+    private HashMap<String, ArrayList<TLRPC.TL_contact>> filteredSections;
+    private ArrayList<String> filteredLetters;
+    private ArrayList<ContactsController.Contact> filteredPhonebook;
+
+    private HashMap<String, ArrayList<TLRPC.TL_contact>> visibleSections() {
+        if (filteredSections != null) return filteredSections;
+        return onlyUsers == 2 ? ContactsController.getInstance(currentAccount).usersMutualSectionsDict : ContactsController.getInstance(currentAccount).usersSectionsDict;
+    }
+
+    private ArrayList<String> visibleLetters() {
+        if (filteredLetters != null) return filteredLetters;
+        return onlyUsers == 2 ? ContactsController.getInstance(currentAccount).sortedUsersMutualSectionsArray : ContactsController.getInstance(currentAccount).sortedUsersSectionsArray;
+    }
+
+    private ArrayList<ContactsController.Contact> visiblePhonebook() {
+        return filteredPhonebook != null ? filteredPhonebook : ContactsController.getInstance(currentAccount).phoneBookContacts;
+    }
+
+    private void refreshHiddenContacts() {
+        filteredLetters = null;
+        filteredSections = null;
+        filteredPhonebook = null;
+        if (!uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.INSTANCE.getCompletelyHideUsersEnabled()) return;
+        HashMap<String, ArrayList<TLRPC.TL_contact>> sections = visibleSections();
+        ArrayList<String> letters = visibleLetters();
+        filteredLetters = new ArrayList<>();
+        filteredSections = new HashMap<>();
+        for (String letter : letters) {
+            ArrayList<TLRPC.TL_contact> contacts = new ArrayList<>(sections.get(letter));
+            contacts.removeIf(contact -> HiddenUsers.mode(contact.user_id) == HiddenUsers.HIDDEN);
+            if (!contacts.isEmpty()) {
+                filteredLetters.add(letter);
+                filteredSections.put(letter, contacts);
+            }
+        }
+        filteredPhonebook = new ArrayList<>(ContactsController.getInstance(currentAccount).phoneBookContacts);
+        filteredPhonebook.removeIf(HiddenUsers::excluded);
+    }
+
+    @Override
+    public void notifyDataSetChanged() {
+        refreshHiddenContacts();
+        super.notifyDataSetChanged();
     }
 
     private float sectionLettersProgress = 1f;
@@ -121,9 +169,9 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
                 onlineContacts = new ArrayList<>(ContactsController.getInstance(currentAccount).contacts);
                 long selfId = UserConfig.getInstance(currentAccount).clientUserId;
                 for (int a = 0, N = onlineContacts.size(); a < N; a++) {
-                    if (onlineContacts.get(a).user_id == selfId) {
-                        onlineContacts.remove(a);
-                        break;
+                    if (onlineContacts.get(a).user_id == selfId || HiddenUsers.mode(onlineContacts.get(a).user_id) == HiddenUsers.HIDDEN) {
+                        onlineContacts.remove(a--);
+                        N--;
                     }
                 }
             }
@@ -193,8 +241,8 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
     public Object getItem(int section, int position) {
         if (isEmptyWithMainTabs && section == 1 && position > 1) {
             final int index = position - 2;
-            if (index < ContactsController.getInstance(currentAccount).phoneBookContacts.size()) {
-                return ContactsController.getInstance(currentAccount).phoneBookContacts.get(index);
+            if (index < visiblePhonebook().size()) {
+                return visiblePhonebook().get(index);
             }
         }
 
@@ -202,8 +250,8 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
             return "Header";
         }
 
-        HashMap<String, ArrayList<TLRPC.TL_contact>> usersSectionsDict = onlyUsers == 2 ? ContactsController.getInstance(currentAccount).usersMutualSectionsDict : ContactsController.getInstance(currentAccount).usersSectionsDict;
-        ArrayList<String> sortedUsersSectionsArray = onlyUsers == 2 ? ContactsController.getInstance(currentAccount).sortedUsersMutualSectionsArray : ContactsController.getInstance(currentAccount).sortedUsersSectionsArray;
+        HashMap<String, ArrayList<TLRPC.TL_contact>> usersSectionsDict = visibleSections();
+        ArrayList<String> sortedUsersSectionsArray = visibleLetters();
 
         if (onlyUsers != 0 && !isAdmin) {
             if (section < sortedUsersSectionsArray.size()) {
@@ -235,8 +283,8 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
                 }
             }
         }
-        if (needPhonebook && position >= 0 && position < ContactsController.getInstance(currentAccount).phoneBookContacts.size()) {
-            return ContactsController.getInstance(currentAccount).phoneBookContacts.get(position);
+        if (needPhonebook && position >= 0 && position < visiblePhonebook().size()) {
+            return visiblePhonebook().get(position);
         }
         return null;
     }
@@ -254,8 +302,8 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
             return section == 1 && row > 1;
         }
 
-        HashMap<String, ArrayList<TLRPC.TL_contact>> usersSectionsDict = onlyUsers == 2 ? ContactsController.getInstance(currentAccount).usersMutualSectionsDict : ContactsController.getInstance(currentAccount).usersSectionsDict;
-        ArrayList<String> sortedUsersSectionsArray = onlyUsers == 2 ? ContactsController.getInstance(currentAccount).sortedUsersMutualSectionsArray : ContactsController.getInstance(currentAccount).sortedUsersSectionsArray;
+        HashMap<String, ArrayList<TLRPC.TL_contact>> usersSectionsDict = visibleSections();
+        ArrayList<String> sortedUsersSectionsArray = visibleLetters();
 
         if (onlyUsers != 0 && !isAdmin) {
             if (isEmpty) {
@@ -299,9 +347,7 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
             count = 1;
             isEmpty = onlineContacts.isEmpty();
         } else {
-            ArrayList<String> sortedUsersSectionsArray = onlyUsers == 2 ?
-                ContactsController.getInstance(currentAccount).sortedUsersMutualSectionsArray :
-                ContactsController.getInstance(currentAccount).sortedUsersSectionsArray;
+            ArrayList<String> sortedUsersSectionsArray = visibleLetters();
 
             count = sortedUsersSectionsArray.size();
             if (count == 0) {
@@ -319,7 +365,7 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
             //count++;
         }
 
-        hasPhonebook = !ContactsController.getInstance(currentAccount).phoneBookContacts.isEmpty();
+        hasPhonebook = !visiblePhonebook().isEmpty();
         isEmptyWithMainTabs = isEmpty && needPhonebook && !isAdmin && onlyUsers == 0;
         if (isEmptyWithMainTabs) {
             // empty + invite friends
@@ -339,13 +385,13 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
             if (section == 0) { // empty
                 return (includeSearch ? 1 : 0) + 1;
             } else if (section == 1) {  // invite contacts
-                return 2 + ContactsController.getInstance(currentAccount).phoneBookContacts.size();
+                return 2 + visiblePhonebook().size();
             }
             return 0;
         }
 
-        HashMap<String, ArrayList<TLRPC.TL_contact>> usersSectionsDict = onlyUsers == 2 ? ContactsController.getInstance(currentAccount).usersMutualSectionsDict : ContactsController.getInstance(currentAccount).usersSectionsDict;
-        ArrayList<String> sortedUsersSectionsArray = onlyUsers == 2 ? ContactsController.getInstance(currentAccount).sortedUsersMutualSectionsArray : ContactsController.getInstance(currentAccount).sortedUsersSectionsArray;
+        HashMap<String, ArrayList<TLRPC.TL_contact>> usersSectionsDict = visibleSections();
+        ArrayList<String> sortedUsersSectionsArray = visibleLetters();
 
         if (onlyUsers != 0 && !isAdmin) {
             if (isEmpty) {
@@ -393,15 +439,15 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
             }
         }
         if (needPhonebook) {
-            return ContactsController.getInstance(currentAccount).phoneBookContacts.size();
+            return visiblePhonebook().size();
         }
         return 0;
     }
 
     @Override
     public View getSectionHeaderView(int section, View view) {
-        HashMap<String, ArrayList<TLRPC.TL_contact>> usersSectionsDict = onlyUsers == 2 ? ContactsController.getInstance(currentAccount).usersMutualSectionsDict : ContactsController.getInstance(currentAccount).usersSectionsDict;
-        ArrayList<String> sortedUsersSectionsArray = onlyUsers == 2 ? ContactsController.getInstance(currentAccount).sortedUsersMutualSectionsArray : ContactsController.getInstance(currentAccount).sortedUsersSectionsArray;
+        HashMap<String, ArrayList<TLRPC.TL_contact>> usersSectionsDict = visibleSections();
+        ArrayList<String> sortedUsersSectionsArray = visibleLetters();
 
         if (view == null) {
             view = new LetterSectionCell(mContext);
@@ -551,8 +597,8 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
             case INVITE_CELL:
                 InviteUserCell inviteUserCell = (InviteUserCell) holder.itemView;
                 final int index = position - 2;
-                if (index >= 0 && index < ContactsController.getInstance(currentAccount).phoneBookContacts.size()) {
-                    ContactsController.Contact contact = ContactsController.getInstance(currentAccount).phoneBookContacts.get(index);
+                if (index >= 0 && index < visiblePhonebook().size()) {
+                    ContactsController.Contact contact = visiblePhonebook().get(index);
                     inviteUserCell.setUser(contact, null);
                 }
                 break;
@@ -564,8 +610,8 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
                 if (sortType == SORT_TYPE_BY_TIME) {
                     arr = onlineContacts;
                 } else {
-                    HashMap<String, ArrayList<TLRPC.TL_contact>> usersSectionsDict = onlyUsers == 2 ? ContactsController.getInstance(currentAccount).usersMutualSectionsDict : ContactsController.getInstance(currentAccount).usersSectionsDict;
-                    ArrayList<String> sortedUsersSectionsArray = onlyUsers == 2 ? ContactsController.getInstance(currentAccount).sortedUsersMutualSectionsArray : ContactsController.getInstance(currentAccount).sortedUsersSectionsArray;
+                    HashMap<String, ArrayList<TLRPC.TL_contact>> usersSectionsDict = visibleSections();
+                    ArrayList<String> sortedUsersSectionsArray = visibleLetters();
                     arr = usersSectionsDict.get(sortedUsersSectionsArray.get(section - (onlyUsers != 0 && !isAdmin ? 0 : 1)));
                 }
                 TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(arr.get(position).user_id);
@@ -607,7 +653,7 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
                         }
                     }
                 } else {
-                    ContactsController.Contact contact = ContactsController.getInstance(currentAccount).phoneBookContacts.get(position);
+                    ContactsController.Contact contact = visiblePhonebook().get(position);
                     if (contact.first_name != null && contact.last_name != null) {
                         textCell.setText(contact.first_name + " " + contact.last_name, false);
                     } else if (contact.first_name != null && contact.last_name == null) {
@@ -661,8 +707,8 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
         }
 
 
-        HashMap<String, ArrayList<TLRPC.TL_contact>> usersSectionsDict = onlyUsers == 2 ? ContactsController.getInstance(currentAccount).usersMutualSectionsDict : ContactsController.getInstance(currentAccount).usersSectionsDict;
-        ArrayList<String> sortedUsersSectionsArray = onlyUsers == 2 ? ContactsController.getInstance(currentAccount).sortedUsersMutualSectionsArray : ContactsController.getInstance(currentAccount).sortedUsersSectionsArray;
+        HashMap<String, ArrayList<TLRPC.TL_contact>> usersSectionsDict = visibleSections();
+        ArrayList<String> sortedUsersSectionsArray = visibleLetters();
         if (onlyUsers != 0 && !isAdmin) {
             if (isEmpty) {
                 return EMPTY_CELL;
@@ -724,7 +770,7 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
         if (sortType == SORT_TYPE_BY_TIME || isEmpty) {
             return null;
         }
-        ArrayList<String> sortedUsersSectionsArray = onlyUsers == 2 ? ContactsController.getInstance(currentAccount).sortedUsersMutualSectionsArray : ContactsController.getInstance(currentAccount).sortedUsersSectionsArray;
+        ArrayList<String> sortedUsersSectionsArray = visibleLetters();
         int section = getSectionForPosition(position);
         if (section == -1) {
             section = sortedUsersSectionsArray.size() - 1;

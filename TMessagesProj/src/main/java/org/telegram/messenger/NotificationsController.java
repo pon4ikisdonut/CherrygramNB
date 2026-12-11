@@ -8,6 +8,8 @@
 
 package org.telegram.messenger;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
 import android.app.Activity;
@@ -1101,6 +1103,12 @@ public class NotificationsController extends BaseController implements Notificat
     }
 
     public void processNewMessages(ArrayList<MessageObject> messageObjects, boolean isLast, boolean isFcm, CountDownLatch countDownLatch) {
+        ArrayList<MessageObject> visible = messageObjects == null ? new ArrayList<>() : new ArrayList<>(messageObjects);
+        if (HiddenUsers.enabled()) visible.removeIf(message -> HiddenUsers.messageMode(message) != HiddenUsers.VISIBLE);
+        processVisibleMessages(visible, isLast, isFcm, countDownLatch);
+    }
+
+    private void processVisibleMessages(ArrayList<MessageObject> messageObjects, boolean isLast, boolean isFcm, CountDownLatch countDownLatch) {
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("NotificationsController: processNewMessages msgs.size()=" + (messageObjects == null ? "null" : messageObjects.size()) + " isLast=" + isLast + " isFcm=" + isFcm + ")");
         }
@@ -1152,6 +1160,7 @@ public class NotificationsController extends BaseController implements Notificat
 
             for (int a = 0; a < messageObjects.size(); a++) {
                 MessageObject messageObject = messageObjects.get(a);
+                if (HiddenUsers.messageMode(messageObject) != HiddenUsers.VISIBLE) continue;
                 if (messageObject.messageOwner != null && (messageObject.isImportedForward() ||
                         messageObject.messageOwner.action instanceof TLRPC.TL_messageActionSetMessagesTTL ||
                         messageObject.messageOwner.silent && (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionContactSignUp || messageObject.messageOwner.action instanceof TLRPC.TL_messageActionUserJoined)) ||
@@ -1642,6 +1651,7 @@ public class NotificationsController extends BaseController implements Notificat
                         continue;
                     }
                     MessageObject messageObject = new MessageObject(currentAccount, message, false, false);
+                    if (HiddenUsers.messageMode(messageObject) != HiddenUsers.VISIBLE) continue;
                     if (isPersonalMessage(messageObject)) {
                         personalCount++;
                     }
@@ -1681,6 +1691,7 @@ public class NotificationsController extends BaseController implements Notificat
             }
             for (int a = 0; a < dialogs.size(); a++) {
                 long dialog_id = dialogs.keyAt(a);
+                if (HiddenUsers.dialogMode(currentAccount, dialog_id) != HiddenUsers.VISIBLE) continue;
                 int index = settingsCache.indexOfKey(dialog_id);
                 boolean value;
                 if (index >= 0) {
@@ -1712,6 +1723,7 @@ public class NotificationsController extends BaseController implements Notificat
             if (push != null) {
                 for (int a = 0; a < push.size(); a++) {
                     MessageObject messageObject = push.get(a);
+                    if (HiddenUsers.messageMode(messageObject) != HiddenUsers.VISIBLE) continue;
                     int mid = messageObject.getId();
                     if (pushMessagesDict.indexOfKey(mid) >= 0) {
                         continue;
@@ -1788,6 +1800,7 @@ public class NotificationsController extends BaseController implements Notificat
 
             if (storyPushes != null) {
                 for (StoryNotification notification : storyPushes) {
+                    if (HiddenUsers.mode(notification.dialogId) != HiddenUsers.VISIBLE) continue;
                     long dialogId = notification.dialogId;
                     StoryNotification oldNotification = storyPushMessagesDict.get(dialogId);
                     if (oldNotification != null) {

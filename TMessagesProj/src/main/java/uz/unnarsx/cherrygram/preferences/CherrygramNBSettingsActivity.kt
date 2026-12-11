@@ -11,6 +11,7 @@ import org.telegram.messenger.LocaleController
 import org.telegram.messenger.LocaleController.getString
 import org.telegram.messenger.NotificationCenter
 import org.telegram.messenger.R
+import uz.unnarsx.cherrygram.chats.filters.HiddenUserScreen
 import org.telegram.ui.ActionBar.AlertDialog
 import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.Components.BulletinFactory
@@ -450,26 +451,26 @@ class CherrygramNBSettingsActivity : BaseCGPreferencesEntry() {
                 CherrygramNBConfig.hideUsersByIdSpoilerEnabled = !CherrygramNBConfig.hideUsersByIdSpoilerEnabled
                 SettingsHelper.updateCheckState(view, CherrygramNBConfig.hideUsersByIdSpoilerEnabled)
                 updateRows(true)
-                parentLayout?.rebuildAllFragmentViews(false, false)
+                refreshHiddenUsers()
             }
             ROW_HIDE_BY_ID_SPOILER_EDIT -> {
                 showTextInputDialog(getString(R.string.CGNB_DialogSpoilerIds), CherrygramNBConfig.hideUsersByIdSpoilerList) { newList ->
                     CherrygramNBConfig.hideUsersByIdSpoilerList = newList
                     updateRows(true)
-                    parentLayout?.rebuildAllFragmentViews(false, false)
+                    refreshHiddenUsers()
                 }
             }
             ROW_COMPLETELY_HIDE_USERS -> {
                 CherrygramNBConfig.completelyHideUsersEnabled = !CherrygramNBConfig.completelyHideUsersEnabled
                 SettingsHelper.updateCheckState(view, CherrygramNBConfig.completelyHideUsersEnabled)
                 updateRows(true)
-                parentLayout?.rebuildAllFragmentViews(false, false)
+                refreshHiddenUsers()
             }
             ROW_COMPLETELY_HIDE_USERS_EDIT -> {
                 showTextInputDialog(getString(R.string.CGNB_DialogCompleteHideIds), CherrygramNBConfig.completelyHideUsersList) { newList ->
                     CherrygramNBConfig.completelyHideUsersList = newList
                     updateRows(true)
-                    parentLayout?.rebuildAllFragmentViews(false, false)
+                    refreshHiddenUsers()
                 }
             }
 
@@ -624,6 +625,10 @@ class CherrygramNBSettingsActivity : BaseCGPreferencesEntry() {
                 SettingsHelper.updateCheckState(view, CherrygramNBConfig.unlimitedAccounts)
             }
         }
+    }
+
+    private fun refreshHiddenUsers() {
+        HiddenUserScreen.refresh(this)
     }
 
     private fun showTextInputDialog(title: String, initialValue: String, onConfirm: (String) -> Unit) {

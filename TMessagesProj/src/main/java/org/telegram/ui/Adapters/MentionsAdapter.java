@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Adapters;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.ui.PremiumPreviewFragment.applyNewSpan;
 
@@ -1502,7 +1504,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                                         for (int a = 0; a < res.participants.size(); a++) {
                                             TLRPC.ChannelParticipant participant = res.participants.get(a);
                                             long peerId = MessageObject.getPeerId(participant.peer);
-                                            if (searchResultUsernamesMap.indexOfKey(peerId) >= 0 || peerId == 0 && searchResultUsernamesMap.indexOfKey(currentUserId) >= 0 || !isSearchingMentions && (peerId == currentUserId || peerId == 0)) {
+                                            if (HiddenUsers.mode(peerId) == HiddenUsers.HIDDEN || searchResultUsernamesMap.indexOfKey(peerId) >= 0 || peerId == 0 && searchResultUsernamesMap.indexOfKey(currentUserId) >= 0 || !isSearchingMentions && (peerId == currentUserId || peerId == 0)) {
                                                 continue;
                                             }
                                             if (peerId >= 0) {
@@ -1652,6 +1654,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
 
     private void showUsersResult(ArrayList<TLObject> newResult, LongSparseArray<TLObject> newMap, boolean notify) {
         searchResultUsernames = newResult;
+        if (searchResultUsernames != null) searchResultUsernames.removeIf(HiddenUsers::excluded);
         if ((!allowBots || !allowChats) && searchResultUsernames != null) {
             Iterator<TLObject> i = searchResultUsernames.iterator();
             while (i.hasNext()) {

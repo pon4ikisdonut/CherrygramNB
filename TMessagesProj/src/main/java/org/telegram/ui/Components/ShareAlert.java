@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Components;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.animation.Animator;
@@ -3015,8 +3017,10 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             }
             if (!MessagesController.getInstance(currentAccount).dialogsForward.isEmpty()) {
                 TLRPC.Dialog dialog = MessagesController.getInstance(currentAccount).dialogsForward.get(0);
-                dialogs.add(dialog);
-                dialogsMap.put(dialog.id, dialog);
+                if (HiddenUsers.mode(dialog.id) != HiddenUsers.HIDDEN) {
+                    dialogs.add(dialog);
+                    dialogsMap.put(dialog.id, dialog);
+                }
             }
             ArrayList<TLRPC.Dialog> archivedDialogs = new ArrayList<>();
             ArrayList<TLRPC.Dialog> allDialogs = MessagesController.getInstance(currentAccount).getAllDialogs();
@@ -3025,7 +3029,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                 if (!(dialog instanceof TLRPC.TL_dialog)) {
                     continue;
                 }
-                if (dialog.id == selfUserId) {
+                if (dialog.id == selfUserId || HiddenUsers.mode(dialog.id) == HiddenUsers.HIDDEN) {
                     continue;
                 }
                 if (!DialogObject.isEncryptedDialog(dialog.id)) {
@@ -3077,7 +3081,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             }
             if (newDialogs != null) {
                 for (TLRPC.Dialog d : newDialogs) {
-                    if (d instanceof TLRPC.TL_dialog) {
+                    if (d instanceof TLRPC.TL_dialog && HiddenUsers.dialogMode(currentAccount, d.id) != HiddenUsers.HIDDEN) {
                         dialogs.add(d);
                         dialogsMap.put(d.id, d);
                     }
@@ -3497,6 +3501,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                 }
                 int oldItemCount = getItemCount();
                 internalDialogsIsSearching = false;
+                result.removeIf(item -> HiddenUsers.excluded(((DialogSearchResult) item).object));
                 lastLocalSearchId = searchId;
                 if (lastGlobalSearchId != searchId) {
                     searchAdapterHelper.clear();
@@ -3711,7 +3716,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                                 cell.setColors(Theme.key_voipgroup_nameText, Theme.key_voipgroup_inviteMembersBackground);
                             }
 
-                            TLRPC.TL_topPeer peer = MediaDataController.getInstance(currentAccount).hints.get(position);
+                            TLRPC.TL_topPeer peer = DialogsSearchAdapter.visibleHints(currentAccount).get(position);
                             TLRPC.Chat chat = null;
                             TLRPC.User user = null;
                             long did = 0;
@@ -3739,7 +3744,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                     });
                     horizontalListView.setOnItemClickListener((view1, position) -> {
                         HintDialogCell cell = (HintDialogCell) view1;
-                        TLRPC.TL_topPeer peer = MediaDataController.getInstance(currentAccount).hints.get(position);
+                        TLRPC.TL_topPeer peer = DialogsSearchAdapter.visibleHints(currentAccount).get(position);
                         TLRPC.Dialog dialog = new TLRPC.TL_dialog();
                         TLRPC.Chat chat = null;
                         TLRPC.User user = null;

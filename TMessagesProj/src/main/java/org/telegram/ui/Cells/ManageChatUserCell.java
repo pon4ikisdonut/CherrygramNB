@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Cells;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import org.telegram.messenger.FileLog;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -165,6 +167,11 @@ public class ManageChatUserCell extends FrameLayout implements Theme.Colorable {
     }
 
     public void setData(Object object, CharSequence name, CharSequence status, boolean divider) {
+        long hiddenId = HiddenUsers.userId(object);
+        if (HiddenUsers.mode(hiddenId) != HiddenUsers.VISIBLE) {
+            name = HiddenUsers.label();
+            status = "";
+        }
         if (object == null) {
             currentStatus = null;
             currentName = null;
@@ -261,7 +268,7 @@ public class ManageChatUserCell extends FrameLayout implements Theme.Colorable {
             return;
         }
         if (currentObject instanceof TLRPC.User) {
-            TLRPC.User currentUser = (TLRPC.User) currentObject;
+            TLRPC.User currentUser = HiddenUsers.displayUser((TLRPC.User) currentObject);
 
             TLRPC.FileLocation photo = null;
             String newName = null;

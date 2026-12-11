@@ -18,7 +18,7 @@ object MessagesFilterHelper {
     @JvmStatic
     fun isFiltered(messageObject: MessageObject?): Boolean {
         if (messageObject == null) return false
-        return shouldBlockMessage(messageObject)
+        return messageObject.shouldBlockMessage()
     }
 
     @Volatile
@@ -72,7 +72,19 @@ object MessagesFilterHelper {
             }
             return entities
         }
-        return original
+        if (original == null || text == null || !HiddenUsers.enabled()) return original
+        var augmented: ArrayList<TLRPC.MessageEntity>? = null
+        for (entity in original) {
+            if (entity.offset >= 0 && entity.length > 0 && entity.offset <= text.length - entity.length &&
+                HiddenUsers.mentionMode(messageObject.currentAccount, entity, text) != HiddenUsers.VISIBLE) {
+                if (augmented == null) augmented = ArrayList(original)
+                augmented.add(TLRPC.TL_messageEntitySpoiler().apply {
+                    offset = entity.offset
+                    length = entity.length
+                })
+            }
+        }
+        return augmented ?: original
     }
 
     @JvmStatic
@@ -88,10 +100,6 @@ object MessagesFilterHelper {
     @JvmStatic
     fun shouldBlockMessage(messageObject: MessageObject?): Boolean {
         if (messageObject == null) return false
-        val senderId = messageObject.senderId
-        if (CherrygramNBConfig.isUserCompletelyHidden(senderId)) {
-            return true
-        }
         if (CherrygramNBConfig.regexFiltersEnabled) {
             val pattern = CherrygramNBConfig.regexFilterPatterns
             if (!pattern.isNullOrEmpty()) {

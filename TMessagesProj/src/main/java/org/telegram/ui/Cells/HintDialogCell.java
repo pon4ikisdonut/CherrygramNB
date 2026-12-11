@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Cells;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import org.telegram.messenger.FileLog;
@@ -192,6 +194,7 @@ public class HintDialogCell extends FrameLayout implements Theme.Colorable {
     }
 
     public void setDialog(long uid, boolean counter, CharSequence name) {
+        if (HiddenUsers.mode(uid) != HiddenUsers.VISIBLE) name = HiddenUsers.label();
         if (dialogId != uid) {
             wasDraw = false;
             invalidate();
