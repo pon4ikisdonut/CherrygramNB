@@ -7400,7 +7400,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 if (communityId != 0) {
                     return navigationBarHeight + dp(12 + 48);
                 }
-                return Math.max(calculateListViewPaddingBottom(), FoldersHelper.INSTANCE.getBulletinBottomOffset(DialogsActivity.this));
+                int bottom = calculateListViewPaddingBottom();
+                if (foldersAtBottom && filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE) {
+                    bottom = Math.max(bottom, navigationBarHeight + filterTabsView.getMeasuredHeight());
+                }
+                return bottom;
             }
         });
         if (searchIsShowed) {

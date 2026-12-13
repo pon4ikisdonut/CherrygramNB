@@ -49,8 +49,6 @@ public class DebugPreferencesEntry extends BaseCGPreferencesEntry {
     private final int performanceClassRow = 5;
     private final int fixCallsNotifRow = 6;
 
-    private final int newBlurRow = 7;
-
     private final int forceForumTabsRow = 8;
     private final int replacePunctuationRow = 9;
     private final int editTextFixRow = 10;
@@ -101,14 +99,6 @@ public class DebugPreferencesEntry extends BaseCGPreferencesEntry {
             );
         }
         items.add(UItem.asShadow(null));
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            items.add(UItem.asHeader(getString(R.string.AP_Header_Appearance)));
-            items.add(SettingsHelper.asSwitchCG(newBlurRow, "New blur (GPU)")
-                    .setChecked(SharedConfig.useNewBlur)
-            );
-            items.add(UItem.asShadow(null));
-        }
 
         items.add(UItem.asHeader(getString(R.string.FilterChats)));
         items.add(SettingsHelper.asSwitchCG(forceForumTabsRow, "Force Forum Tabs")
@@ -168,9 +158,6 @@ public class DebugPreferencesEntry extends BaseCGPreferencesEntry {
             showPerformanceClassDialog(view);
         } else if (item.id == fixCallsNotifRow) {
             openFullScreenIntentSettings();
-        } else if (item.id == newBlurRow) {
-            SharedConfig.toggleUseNewBlur();
-            SettingsHelper.updateCheckState(view, SharedConfig.useNewBlur);
         } else if (item.id == forceForumTabsRow) {
             SharedConfig.toggleForceForumTabs();
             SettingsHelper.updateCheckState(view, SharedConfig.forceForumTabs);
