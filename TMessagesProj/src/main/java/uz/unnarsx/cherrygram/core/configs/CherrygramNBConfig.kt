@@ -138,6 +138,9 @@ object CherrygramNBConfig {
     }
 
     @JvmStatic
+    fun hasCompletelyHiddenUsers(): Boolean = hidingRules.full.isNotEmpty()
+
+    @JvmStatic
     fun isUserSpoilerHidden(userId: Long) =
         userId > 0 && hidingRules.partial.binarySearch(userId) >= 0
 

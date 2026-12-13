@@ -7,11 +7,14 @@ import static org.telegram.ui.Components.LayoutHelper.WRAP_CONTENT;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -31,7 +34,6 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.CombinedDrawable;
 import org.telegram.ui.Components.LayoutHelper;
-import org.telegram.ui.Components.LineProgressView;
 import org.telegram.ui.Components.PlayPauseDrawable;
 
 public final class ProfileTrackCell extends FrameLayout implements Theme.Colorable, NotificationCenter.NotificationCenterDelegate {
@@ -49,7 +51,9 @@ public final class ProfileTrackCell extends FrameLayout implements Theme.Colorab
     private final TextView title, artist, duration;
     private final ImageView play, next;
     private final PlayPauseDrawable playIcon = new PlayPauseDrawable(20);
-    private final LineProgressView progress;
+    private final View progress;
+    private final Paint progressPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private float progressFraction;
     private Drawable placeholder;
     private TLRPC.Document first, displayed;
     private Bitmap embeddedCover;
@@ -84,7 +88,15 @@ public final class ProfileTrackCell extends FrameLayout implements Theme.Colorab
         duration.setTextDirection(TEXT_DIRECTION_LTR);
         duration.setPaddingRelative(dp(4), 0, 0, 0);
         subtitle.addView(duration, LayoutHelper.createLinear(WRAP_CONTENT, MATCH_PARENT));
-        progress = new LineProgressView(context);
+        // The standard loading indicator animates a shimmer even when playback is paused.
+        progress = new View(context) {
+            @Override
+            protected void onDraw(Canvas canvas) {
+                if (progressFraction <= 0f) return;
+                float r = getHeight() / 2f;
+                canvas.drawRoundRect(0, 0, getWidth() * progressFraction, getHeight(), r, r, progressPaint);
+            }
+        };
         metadata.addView(progress, LayoutHelper.createLinear(MATCH_PARENT, 2, 0, 4, 0, 0));
 
         play = new ImageView(context);
@@ -121,15 +133,15 @@ public final class ProfileTrackCell extends FrameLayout implements Theme.Colorab
         title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resources));
         artist.setTextColor(secondary);
         duration.setTextColor(secondary);
-        progress.setBackColor(Theme.multAlpha(accent, .16f));
-        progress.setProgressColor(accent);
+        progress.setBackground(Theme.createRoundRectDrawable(dp(1), Theme.multAlpha(accent, .16f)));
+        progressPaint.setColor(accent);
         playIcon.setColor(Theme.getColor(Theme.key_featuredStickers_buttonText, resources));
         play.setBackground(Theme.createSimpleSelectorCircleDrawable(dp(42),
                 Theme.getColor(Theme.key_featuredStickers_addButton, resources),
                 Theme.getColor(Theme.key_featuredStickers_addButtonPressed, resources)));
         next.setColorFilter(accent, PorterDuff.Mode.SRC_IN);
         next.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector, resources), 1, dp(20)));
-        Drawable note = getResources().getDrawable(R.drawable.msg_filled_data_music).mutate();
+        Drawable note = getResources().getDrawable(R.drawable.filled_widget_music).mutate();
         note.setColorFilter(accent, PorterDuff.Mode.SRC_IN);
         CombinedDrawable fallback = new CombinedDrawable(Theme.createRoundRectDrawable(dp(10), Theme.multAlpha(accent, .12f)), note);
         fallback.setIconSize(dp(26), dp(26));
@@ -176,7 +188,15 @@ public final class ProfileTrackCell extends FrameLayout implements Theme.Colorab
         playIcon.setPause(playing, animated);
         play.setContentDescription(getString(playing ? R.string.AccActionPause : R.string.AccActionPlay));
         next.setVisibility(active != null && player.currentSavedMusicList.list.size() > 1 ? VISIBLE : GONE);
-        progress.setProgress(active == null ? 0f : active.audioProgress, false);
+        setProgress(active == null ? 0f : active.audioProgress);
+    }
+
+    private void setProgress(float fraction) {
+        fraction = Math.max(0f, Math.min(1f, fraction));
+        int width = progress.getWidth();
+        if (width > 0 && Math.round(width * progressFraction) == Math.round(width * fraction)) return;
+        progressFraction = fraction;
+        progress.invalidate();
     }
 
     private void loadCover() {
@@ -207,9 +227,7 @@ public final class ProfileTrackCell extends FrameLayout implements Theme.Colorab
     public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.messagePlayingProgressDidChanged) {
             MessageObject track = activeTrack();
-            if (track != null && Math.abs(progress.getCurrentProgress() - track.audioProgress) * progress.getWidth() >= 1f) {
-                progress.setProgress(track.audioProgress, false);
-            }
+            if (track != null) setProgress(track.audioProgress);
         } else {
             updateState(true);
         }

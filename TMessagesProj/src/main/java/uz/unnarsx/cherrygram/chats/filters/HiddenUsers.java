@@ -179,4 +179,18 @@ public final class HiddenUsers {
         }
         return Math.max(result, mentions(account, msg.entities, msg.message));
     }
+
+    /** One album shares a caption, a reply and one background across multiple rows. */
+    public static int messageMode(MessageObject object, MessageObject.GroupedMessages album) {
+        int result = messageMode(object);
+        if (result == HIDDEN || album == null || !enabled()) return result;
+        for (int i = 0; i < album.messages.size(); i++) {
+            MessageObject part = album.messages.get(i);
+            if (part != object) {
+                result = Math.max(result, messageMode(part));
+                if (result == HIDDEN) break;
+            }
+        }
+        return result;
+    }
 }

@@ -32,7 +32,7 @@ public final class MessageMenuLayout extends ViewGroup {
     private final Preview preview;
     private final boolean outgoing;
     private final int[] location = new int[2];
-    private int topInset, bottomInset;
+    private int leftInset, topInset, rightInset, bottomInset;
 
     public MessageMenuLayout(ChatScrimPopupContainerLayout container, ChatMessageCell source,
                              ReactionsContainerLayout reactions,
@@ -62,9 +62,13 @@ public final class MessageMenuLayout extends ViewGroup {
     public WindowInsets onApplyWindowInsets(WindowInsets insets) {
         android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
                 | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-        topInset = bars.top;
-        bottomInset = bars.bottom;
-        requestLayout();
+        if (leftInset != bars.left || topInset != bars.top || rightInset != bars.right || bottomInset != bars.bottom) {
+            leftInset = bars.left;
+            topInset = bars.top;
+            rightInset = bars.right;
+            bottomInset = bars.bottom;
+            requestLayout();
+        }
         return insets;
     }
 
@@ -81,7 +85,7 @@ public final class MessageMenuLayout extends ViewGroup {
         int width = MeasureSpec.getSize(widthSpec);
         int height = MeasureSpec.getSize(heightSpec);
         int available = Math.max(0, height - topInset - bottomInset - dp(16));
-        int innerWidth = Math.max(1, width - dp(20));
+        int innerWidth = Math.max(1, width - leftInset - rightInset - dp(20));
         if (reactions != null) {
             int reactionWidth = Math.min(innerWidth, Math.min(dp(340), reactions.getTotalWidth() + dp(16)));
             reactions.measure(exact(reactionWidth), exact(reactions.getLayoutParams().height));
@@ -95,7 +99,7 @@ public final class MessageMenuLayout extends ViewGroup {
     }
 
     private void place(View child, int top) {
-        int left = outgoing ? getWidth() - dp(10) - child.getMeasuredWidth() : dp(10);
+        int left = outgoing ? getWidth() - rightInset - dp(10) - child.getMeasuredWidth() : leftInset + dp(10);
         child.layout(left, top, left + child.getMeasuredWidth(), top + child.getMeasuredHeight());
     }
 

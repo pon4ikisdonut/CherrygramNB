@@ -7030,6 +7030,7 @@ public class ChatActivity extends BaseFragment implements
                         MessageObject message = chatAdapter.getMessages().get(index);
                         MessageObject.GroupedMessages group = getValidGroupedMessage(message);
                         if (group != null) {
+                            if (chatAdapter.isCovered(message, group)) return false;
                             MessageObject.GroupedMessagePosition pos = group.getPosition(message);
                             if (pos.minX == pos.maxX || pos.minY != pos.maxY || pos.minY == 0) {
                                 return false;
@@ -7164,7 +7165,7 @@ public class ChatActivity extends BaseFragment implements
                     if (idx >= 0 && idx < chatAdapter.getMessages().size()) {
                         MessageObject message = chatAdapter.getMessages().get(idx);
                         MessageObject.GroupedMessages groupedMessages = getValidGroupedMessage(message);
-                        if (groupedMessages != null) {
+                        if (groupedMessages != null && !chatAdapter.isCovered(message, groupedMessages)) {
                             return groupedMessages.getPosition(message).spanSize;
                         }
                     }
@@ -9282,7 +9283,7 @@ public class ChatActivity extends BaseFragment implements
                         cell.drawFromPinchToZoom = true;
                         cell.drawOverlays(canvas);
                         if (cell.shouldDrawTimeOnMedia() && cell.getCurrentMessagesGroup() == null) {
-                            cell.drawTime(canvas, 1f, false);
+                            cell.drawTime(canvas, cell.getParentDrawAlpha(), false);
                         }
                         cell.drawFromPinchToZoom = false;
                         canvas.restore();
@@ -15920,6 +15921,8 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
 
+        if (show && messageObjectToReply != null && messageObjectToReply != threadMessageObject
+                && chatAdapter != null && chatAdapter.isCovered(messageObjectToReply)) return;
         chatActivityEnterView.setSuggestionButtonVisible(!show && ChatObject.isMonoForum(currentChat), animated);
 
         if (mentionContainer != null) {
@@ -18921,7 +18924,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                     canvas.translate(0, -pullingDownOffset - transitionOffset + pullingBottomOffset);
                     super.drawChild(canvas, videoPlayerContainer, drawingTime);
-                    if (drawLaterRoundProgressCell != null) {
+                    if (drawLaterRoundProgressCell != null && !drawLaterRoundProgressCell.isSuppressed()) {
                         canvas.save();
                         canvas.translate(drawLaterRoundProgressCell.getX(), drawLaterRoundProgressCell.getTop() + chatListView.getY());
                         if (isRoundVideo) {
@@ -18931,7 +18934,7 @@ public class ChatActivity extends BaseFragment implements
                         } else {
                             drawLaterRoundProgressCell.drawOverlays(canvas);
                             if (drawLaterRoundProgressCell.needDrawTime()) {
-                                drawLaterRoundProgressCell.drawTime(canvas, drawLaterRoundProgressCell.getAlpha(), true);
+                                drawLaterRoundProgressCell.drawTime(canvas, drawLaterRoundProgressCell.getParentDrawAlpha(), true);
                             }
                         }
                         canvas.restore();
@@ -23703,11 +23706,12 @@ public class ChatActivity extends BaseFragment implements
             MessageObject conversionMessage = null;
             boolean conversion = false;
             boolean deletedThreadMessage = false;
-            if (uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.INSTANCE.getAntiDeleteMessages() && chatMode != MODE_SCHEDULED) {
+            if (CherrygramNBConfig.INSTANCE.getAntiDeleteMessages() && chatMode != MODE_SCHEDULED) {
                 ArrayList<Integer> remainingToDelete = new ArrayList<>();
                 for (int msg_id : markAsDeletedMessages) {
                     MessageObject msg = messagesDict[0].get(msg_id);
-                    if (msg != null && !msg.isOutOwner()) {
+                    // Channel-local message IDs can match those of a different open chat.
+                    if (msg != null && msg.getChannelId() == channelId && !msg.isOutOwner()) {
                         msg.deletedLocally = true;
                         msg.forceUpdate = true;
                     } else {
@@ -24814,9 +24818,11 @@ public class ChatActivity extends BaseFragment implements
             if (did == dialog_id) {
                 ArrayList<MessageObject> loadedMessages = (ArrayList<MessageObject>) args[1];
                 LongSparseArray<SparseArray<ArrayList<MessageObject>>> replyMessageOwners = (LongSparseArray<SparseArray<ArrayList<MessageObject>>>) args[2];
+                boolean hiddenReply = false;
                 for (int a = 0, N = loadedMessages.size(); a < N; a++) {
                     MessageObject obj = loadedMessages.get(a);
                     repliesMessagesDict.put(obj.getId(), obj);
+                    if (!hiddenReply && HiddenUsers.messageMode(obj) != HiddenUsers.VISIBLE) hiddenReply = true;
                 }
                 if (replyMessageOwners != null) {
                     for (int a = 0, N = replyMessageOwners.size(); a < N; a++) {
@@ -24831,8 +24837,8 @@ public class ChatActivity extends BaseFragment implements
                 }
                 // A resolved quote can turn an existing cell into a hidden or spoiler row.
                 // Re-evaluate the view types, including off-screen RecyclerView cache entries.
-                if (chatAdapter != null && HiddenUsers.enabled()) {
-                    chatAdapter.notifyDataSetChanged(false);
+                if (chatAdapter != null && hiddenReply) {
+                    chatAdapter.refreshHiddenRows();
                 } else {
                     updateVisibleRows();
                 }
@@ -29897,7 +29903,9 @@ public class ChatActivity extends BaseFragment implements
         String callLink = callLink(pinnedMessageObject);
         pinnedMessageButtonShown = botButton != null || !TextUtils.isEmpty(callLink);
         SharedPreferences preferences = MessagesController.getNotificationsSettings(currentAccount);
-        if (HiddenUsers.messageMode(pinnedMessageObject) != HiddenUsers.VISIBLE || (threadMessageObject == null || isTopic) && (chatInfo == null && userInfo == null || pinned_msg_id == 0 || !pinnedMessageIds.isEmpty() && pinnedMessageIds.get(0) == preferences.getInt("pin_" + dialog_id, 0)) || isReport() || actionBar != null && (actionBar.isActionModeShowed() || actionBar.isSearchFieldVisible())) {
+        boolean hiddenPin = pinnedMessageObject != null && HiddenUsers.enabled()
+                && HiddenUsers.messageMode(pinnedMessageObject, getValidGroupedMessage(pinnedMessageObject)) != HiddenUsers.VISIBLE;
+        if (hiddenPin || (threadMessageObject == null || isTopic) && (chatInfo == null && userInfo == null || pinned_msg_id == 0 || !pinnedMessageIds.isEmpty() && pinnedMessageIds.get(0) == preferences.getInt("pin_" + dialog_id, 0)) || isReport() || actionBar != null && (actionBar.isActionModeShowed() || actionBar.isSearchFieldVisible())) {
             changed = hidePinnedMessageView(animated);
         } else {
             if (pinnedMessageView == null) {
@@ -33722,10 +33730,10 @@ public class ChatActivity extends BaseFragment implements
                                     updateTopPanel(true);
                                 }
                             });
-                            cell.postDelayed(() -> {
-                                if (onLangDetectionDone.get() != null) {
-                                    onLangDetectionDone.getAndSet(null).run();
-                                }
+                            // The option is not attached until the popup opens.
+                            AndroidUtilities.runOnUIThread(() -> {
+                                Runnable pending = onLangDetectionDone.getAndSet(null);
+                                if (pending != null) pending.run();
                             }, 250);
                         } else if (translateEnabled) {
                             cell.setOnClickListener(e -> {
@@ -34206,8 +34214,12 @@ public class ChatActivity extends BaseFragment implements
             }
 
             ReactionsContainerLayout finalReactionsLayout = reactionsLayout;
+            final ActionBarPopupWindow menuWindow = scrimPopupWindow;
             Runnable showMenu = () -> {
-                if (scrimPopupWindow == null || fragmentView == null || scrimPopupWindow.isShowing() || !AndroidUtilities.isActivityRunning(getParentActivity())) {
+                if (scrimPopupWindow != menuWindow || menuWindow.isShowing()) return;
+                if (fragmentView == null || chatListView == null || !chatListView.isAttachedToWindow()
+                        || !AndroidUtilities.isActivityRunning(getParentActivity())) {
+                    menuWindow.dismiss(false);
                     return;
                 }
 
@@ -34222,17 +34234,18 @@ public class ChatActivity extends BaseFragment implements
                     finalReactionsLayout.startEnterAnimation(true);
                 }
                 AndroidUtilities.runOnUIThread(() -> {
-                    if (scrimPopupWindowItems != null && scrimPopupWindowItems.length > 0 && scrimPopupWindowItems[0] != null) {
+                    if (scrimPopupWindow == menuWindow && scrimPopupWindowItems != null && scrimPopupWindowItems.length > 0 && scrimPopupWindowItems[0] != null) {
                         scrimPopupWindowItems[0].requestFocus();
                         scrimPopupWindowItems[0].performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null);
                         scrimPopupWindowItems[0].sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_FOCUSED);
                     }
                 }, 420);
             };
-            if (waitForLangDetection.get()) {
+            if (!iosMenu && waitForLangDetection.get()) {
                 onLangDetectionDone.set(showMenu);
             } else {
                 showMenu.run();
+                if (scrimPopupWindow != menuWindow) return false;
             }
             chatListView.stopScroll();
             chatLayoutManager.setCanScrollVertically(false);
@@ -34628,7 +34641,12 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
         if (scrimPopupWindow != null && getMessageMenuHelper().allowNewMessageMenu() && (visibleReaction == null || !visibleReaction.isStar)) {
-            getMessageMenuHelper().runAfterMenuClosed(() -> selectReaction(findMessageCell(primaryMessage.getId(), true), primaryMessage, null, null, x, y, visibleReaction, fromDoubleTap, bigEmoji, addToRecent, withoutAnimation));
+            getMessageMenuHelper().runAfterMenuClosed(() -> {
+                if (fragmentView != null && chatListView != null && scrimPopupWindow == null) {
+                    selectReaction(findMessageCell(primaryMessage.getId(), true), primaryMessage, null, null, x, y,
+                            visibleReaction, fromDoubleTap, bigEmoji, addToRecent, withoutAnimation);
+                }
+            });
             closeMenu();
             return;
         }
@@ -38731,7 +38749,28 @@ public class ChatActivity extends BaseFragment implements
             if (rules == hidingRules) return;
             hidingRules = rules;
             revealedMessages.clear();
+            refreshHiddenRows();
+        }
+
+        private void refreshHiddenRows() {
+            if (scrimPopupWindow != null && isCovered(selectedObject)) closeMenu();
+            if (replyingMessageObject != threadMessageObject && isCovered(replyingMessageObject)) {
+                replyingMessageObject = null;
+                replyingQuote = null;
+                fallbackFieldPanel();
+            }
+            if (currentPinnedMessageId != 0 || threadMessageObject != null) updatePinnedMessageView(false);
             notifyDataSetChanged(false);
+        }
+
+        private boolean isCovered(MessageObject item) {
+            return item != null && isCovered(item, getValidGroupedMessage(item));
+        }
+
+        private boolean isCovered(MessageObject item, MessageObject.GroupedMessages album) {
+            if (!HiddenUsers.enabled()) return false;
+            int mode = HiddenUsers.messageMode(item, album);
+            return mode == HiddenUsers.HIDDEN || mode == HiddenUsers.SPOILER && !revealedMessages.contains(item);
         }
 
         private static final int HIDDEN_MESSAGE_ROW = 20;
@@ -39374,9 +39413,13 @@ public class ChatActivity extends BaseFragment implements
                 MessageObject item = getMessages().get(position - messagesStartRow);
                 holder.itemView.setOnClickListener(v -> {
                     int index = holder.getAdapterPosition();
-                    if (index >= messagesStartRow && index < messagesEndRow
-                            && getMessages().get(index - messagesStartRow) == item
-                            && HiddenUsers.messageMode(item) == HiddenUsers.SPOILER) {
+                    if (index < messagesStartRow || index >= messagesEndRow || getMessages().get(index - messagesStartRow) != item) return;
+                    MessageObject.GroupedMessages album = getValidGroupedMessage(item);
+                    if (HiddenUsers.messageMode(item, album) != HiddenUsers.SPOILER) return;
+                    if (album != null) {
+                        revealedMessages.addAll(album.messages);
+                        notifyDataSetChanged(false);
+                    } else {
                         revealedMessages.add(item);
                         notifyItemChanged(index);
                     }
@@ -40043,16 +40086,25 @@ public class ChatActivity extends BaseFragment implements
                     messages = ChatActivity.this.messages;
                 }
                 MessageObject item = messages.get(position - messagesStartRow);
-                if (item.isDateObject && uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.INSTANCE.getCompletelyHideUsersEnabled()) {
+                if (item.contentType == 0 && item.isBlockedByMessageFilter()) return HIDDEN_MESSAGE_ROW;
+                if (!HiddenUsers.enabled()) return item.contentType;
+                if (item.isDateObject && CherrygramNBConfig.hasCompletelyHiddenUsers()) {
                     ArrayList<MessageObject> day = messagesByDays.get(item.dateKey);
-                    if (day != null && !day.isEmpty() && day.stream().allMatch(m -> HiddenUsers.messageMode(m) == HiddenUsers.HIDDEN)) {
+                    if (day != null && !day.isEmpty()) {
+                        for (MessageObject part : day) {
+                            if (HiddenUsers.messageMode(part, getValidGroupedMessage(part)) != HiddenUsers.HIDDEN) return item.contentType;
+                        }
                         return HIDDEN_MESSAGE_ROW;
                     }
                 }
-                if (item.contentType == 0 && item.isBlockedByMessageFilter()) return HIDDEN_MESSAGE_ROW;
-                int mode = HiddenUsers.messageMode(item);
+                MessageObject.GroupedMessages album = getValidGroupedMessage(item);
+                int mode = HiddenUsers.messageMode(item, album);
                 if (mode == HiddenUsers.HIDDEN) return HIDDEN_MESSAGE_ROW;
-                if (mode == HiddenUsers.SPOILER && !revealedMessages.contains(item)) return SPOILER_MESSAGE_ROW;
+                if (mode == HiddenUsers.SPOILER && !revealedMessages.contains(item)) {
+                    // Show a single full-width reveal control for the entire album.
+                    if (album != null && !isFiltered && album.messages.get(0) != item) return HIDDEN_MESSAGE_ROW;
+                    return SPOILER_MESSAGE_ROW;
+                }
                 return item.contentType;
             } else if (position == botInfoRow) {
                 return 3;
@@ -40255,7 +40307,7 @@ public class ChatActivity extends BaseFragment implements
                     View child = chatListView.getChildAt(a);
                     if (child instanceof ChatMessageCell) {
                         ChatMessageCell cell = (ChatMessageCell) child;
-                        if (cell.getMessageObject() == messageObject && !cell.isAdminLayoutChanged()) {
+                        if (cell.getMessageObject() == messageObject && !cell.isAdminLayoutChanged() && !isCovered(messageObject)) {
                             cell.setMessageObject(messageObject, cell.getCurrentMessagesGroup(), cell.isPinnedBottom(), cell.isPinnedTop(), cell.isFirstInChat(), cell.isLastInChatList());
                             return cell;
                         }

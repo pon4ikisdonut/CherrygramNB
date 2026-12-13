@@ -46,12 +46,12 @@ public final class ClientBadges {
     private static volatile ClientBadges current = new ClientBadges(EMPTY, EMPTY);
     private static long nextCheck;
     private static volatile int revision;
+    private final long[] developers;
+    private final long[] supporters;
 
     public static int revision() {
         return revision;
     }
-    private final long[] developers;
-    private final long[] supporters;
 
     private ClientBadges(long[] developers, long[] supporters) {
         this.developers = developers;
@@ -63,7 +63,7 @@ public final class ClientBadges {
         if (SystemClock.elapsedRealtime() < nextCheck) return;
         nextCheck = Long.MAX_VALUE;
         new Thread(() -> {
-            boolean success = false;
+            long delay = RETRY_MS;
             try {
                 SharedPreferences cache = ApplicationLoader.applicationContext.getSharedPreferences("cgnb_badges", Context.MODE_PRIVATE);
                 long[] devs = cached(cache, DEVS);
@@ -72,10 +72,12 @@ public final class ClientBadges {
                 long[] newDevs = refresh(cache, DEVS, devs);
                 long[] newFans = refresh(cache, SUPPORTERS, fans);
                 publish(newDevs != null ? newDevs : devs, newFans != null ? newFans : fans);
-                success = newDevs != null && newFans != null;
+                if (newDevs != null && newFans != null) {
+                    delay = Math.min(remaining(cache, DEVS), remaining(cache, SUPPORTERS));
+                }
             } finally {
-                long delay = success ? REFRESH_MS : RETRY_MS;
-                AndroidUtilities.runOnUIThread(() -> nextCheck = SystemClock.elapsedRealtime() + delay);
+                final long when = SystemClock.elapsedRealtime() + delay;
+                AndroidUtilities.runOnUIThread(() -> nextCheck = when);
             }
         }, "CherrygramNB badges").start();
     }
@@ -85,9 +87,13 @@ public final class ClientBadges {
         return ids == null ? EMPTY : ids;
     }
 
-    private static long[] refresh(SharedPreferences cache, String name, long[] previous) {
+    private static long remaining(SharedPreferences cache, String name) {
         long age = System.currentTimeMillis() - cache.getLong(name + "_time", 0);
-        if (age >= 0 && age < REFRESH_MS) return previous;
+        return age < 0 || age >= REFRESH_MS ? 0 : REFRESH_MS - age;
+    }
+
+    private static long[] refresh(SharedPreferences cache, String name, long[] previous) {
+        if (remaining(cache, name) > 0) return previous;
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL("https://femboy.pp.ua/" + name).openConnection();
@@ -98,7 +104,7 @@ public final class ClientBadges {
             connection.setRequestProperty("Accept", "text/plain");
             if (connection.getResponseCode() != HttpURLConnection.HTTP_OK || connection.getContentLength() > MAX_BYTES) return null;
             String type = connection.getContentType();
-            if (type != null && type.startsWith("text/html")) return null;
+            if (type != null && type.regionMatches(true, 0, "text/html", 0, 9)) return null;
             try (InputStream input = connection.getInputStream();
                  ByteArrayOutputStream output = new ByteArrayOutputStream()) {
                 byte[] buffer = new byte[4096];
@@ -183,6 +189,8 @@ public final class ClientBadges {
 
     private static CharSequence append(CharSequence name, int color) {
         if (color == 0 || TextUtils.isEmpty(name)) return name;
+        if (name instanceof Spanned && name.charAt(name.length() - 1) == '\uFFFC'
+                && ((Spanned) name).getSpans(name.length() - 1, name.length(), BadgeSpan.class).length != 0) return name;
         SpannableStringBuilder result = new SpannableStringBuilder(name);
         result.append('\uFFFC');
         result.setSpan(new BadgeSpan(color), name.length(), result.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -216,7 +224,7 @@ public final class ClientBadges {
             canvas.drawCircle(cx, cy, radius, fill);
             float half = radius * 1.16f;
             target.set(cx - half, cy - half, cx + half, cy + half);
-            canvas.drawBitmap(LOGO, null, target, fill);
+            if (LOGO != null) canvas.drawBitmap(LOGO, null, target, fill);
         }
     }
 }

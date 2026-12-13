@@ -16216,7 +16216,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 currentNameString = getAuthorName();
                 currentNameStatus = getAuthorStatus();
                 currentNameBotVerificationId = getAuthorBotVerificationId();
-                badgePeerId = messageObject.getFromChatId();
+                badgePeerId = currentChat != null && currentChat.signature_profiles && messageObject.getFromChatId() != 0
+                        ? messageObject.getFromChatId() : ClientBadges.peerId(currentUser, currentChat);
                 currentNameCherrygramStatus = BadgeHelper.getCherrygramStatusId(currentUser);
             } else {
                 currentNameString = "";
@@ -16756,6 +16757,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                             } else if (messageObject.replyMessageObject.messageOwner != null && messageObject.replyMessageObject.messageOwner.peer_id != null) {
                                 TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(messageObject.replyMessageObject.messageOwner.peer_id.channel_id);
                                 if (chat != null) {
+                                    replyBadgePeerId = ClientBadges.peerId(null, chat);
                                     name = AndroidUtilities.removeDiacritics(chat.title);
                                 }
                             }
@@ -17256,7 +17258,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (rules != visibilityRules || checkedReply != currentMessageObject.replyMessageObject) {
             visibilityRules = rules;
             checkedReply = currentMessageObject.replyMessageObject;
-            int mode = HiddenUsers.messageMode(currentMessageObject);
+            int mode = HiddenUsers.messageMode(currentMessageObject, currentMessagesGroup);
             suppressed = mode == HiddenUsers.HIDDEN || currentMessageObject.isBlockedByMessageFilter()
                     || mode == HiddenUsers.SPOILER && usesSpoilerRows && revealedHiddenMessage != currentMessageObject;
         }
@@ -19461,6 +19463,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     public void drawNamesLayout(Canvas canvas, float alpha) {
+        if (isSuppressed()) return;
         long newAnimationTime = SystemClock.elapsedRealtime();
         long dt = newAnimationTime - lastNamesAnimationTime;
         if (dt > 17) {
@@ -20689,6 +20692,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     public void drawCaptionLayout(Canvas canvas, boolean selectionOnly, float alpha) {
+        if (isSuppressed()) return;
         if (animatedEmojiStack != null && !(canvas instanceof SizeNotifierFrameLayout.SimplerCanvas) && (captionLayout != null || transitionParams.animateOutCaptionLayout != null)) {
             animatedEmojiStack.clearPositions();
         }
@@ -20852,6 +20856,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     public void drawCommentLayout(Canvas canvas, float alpha) {
+        if (isSuppressed()) return;
         if (isCompactLayout()) {
             drawCompactCommentRow(canvas);
             return;
@@ -21146,6 +21151,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     public void drawReactionsLayout(Canvas canvas, float alpha, Integer only) {
+        if (isSuppressed()) return;
         if (isRoundVideo) {
             reactionsLayoutInBubble.drawServiceShaderBackground = 1f - getVideoTranscriptionProgress();
         }
@@ -21520,6 +21526,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     public void drawTime(Canvas canvas, float alpha, boolean fromParent) {
+        if (isSuppressed()) return;
         if (!drawFromPinchToZoom && delegate != null && delegate.getPinchToZoomHelper() != null && delegate.getPinchToZoomHelper().isInOverlayModeFor(this) && shouldDrawTimeOnMedia()) {
             return;
         }
@@ -22579,6 +22586,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     Paint srcOutPaint;
 
     public void drawOverlays(Canvas canvas) {
+        if (isSuppressed()) return;
         if (!drawFromPinchToZoom && delegate != null && delegate.getPinchToZoomHelper() != null && delegate.getPinchToZoomHelper().isInOverlayModeFor(this)) {
             return;
         }
