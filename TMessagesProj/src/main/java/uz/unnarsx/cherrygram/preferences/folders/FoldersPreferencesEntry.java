@@ -11,7 +11,6 @@ package uz.unnarsx.cherrygram.preferences.folders;
 
 import static org.telegram.messenger.LocaleController.getString;
 
-import static uz.unnarsx.cherrygram.preferences.helpers.SettingsHelper.applyProSpan;
 
 import android.view.View;
 
@@ -100,7 +99,7 @@ public class FoldersPreferencesEntry extends BaseCGPreferencesEntry {
                 .setChecked(CherrygramAppearanceConfig.INSTANCE.getFolderNameInHeader())
                 .slug("folderNameInHeader")
         );
-        items.add(SettingsHelper.asSwitchCG(foldersAtBottomRow, applyProSpan(getString(R.string.AP_FoldersAtBottom), getResourceProvider()))
+        items.add(SettingsHelper.asSwitchCG(foldersAtBottomRow, getString(R.string.AP_FoldersAtBottom))
                 .setChecked(CherrygramAppearanceConfig.INSTANCE.getFoldersAtBottom()).setLocked(!DonatesManager.INSTANCE.didUserDonateForFeature())
                 .slug("foldersAtBottom")
         );

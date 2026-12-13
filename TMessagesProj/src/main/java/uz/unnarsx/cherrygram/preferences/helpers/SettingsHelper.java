@@ -162,10 +162,6 @@ public class SettingsHelper {
         return spannableStringBuilder;
     }
 
-    public static CharSequence applyProSpan(CharSequence str, Theme.ResourcesProvider resourcesProvider) {
-        return applySpan(str, "PRO", Theme.key_cgGradient2, resourcesProvider);
-    }
-
     public static CharSequence applySpan(CharSequence str, String badgeText, int colorKey, Theme.ResourcesProvider resourcesProvider) {
         SpannableStringBuilder spannableStringBuilder = new SpannableStringBuilder(str);
         spannableStringBuilder.append("  d");

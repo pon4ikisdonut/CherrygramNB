@@ -14017,7 +14017,7 @@ public class MessageObject {
         return HiddenUsers.messageMode(this) == HiddenUsers.HIDDEN || isBlockedByMessageFilter();
     }
 
-    private boolean isBlockedByMessageFilter() {
+    public boolean isBlockedByMessageFilter() {
         if (messageBlocked == null) {
             messageBlocked = MessagesFilterHelper.INSTANCE.shouldBlockMessage(this);
         }

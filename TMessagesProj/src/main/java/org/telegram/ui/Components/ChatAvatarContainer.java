@@ -40,6 +40,7 @@ import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 
 import org.telegram.messenger.AndroidUtilities;
+import uz.unnarsx.cherrygram.core.ClientBadges;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.DialogObject;
@@ -1182,6 +1183,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     public void setTitle(CharSequence value, boolean scam, boolean fake, boolean verified, boolean premium, TLRPC.EmojiStatus emojiStatus, boolean animated) {
         if (value != null) {
             value = Emoji.replaceEmoji(value, titleTextView.getPaint().getFontMetricsInt(), false);
+        }
+        if (parentFragment != null && !parentFragment.isTopic && !UserObject.isUserSelf(parentFragment.getCurrentUser())) {
+            value = ClientBadges.name(value, ClientBadges.peerId(parentFragment.getCurrentUser(), parentFragment.getCurrentChat()));
         }
         titleTextView.setText(value);
         titleTextView.setScrollNonFitText(isCentered());

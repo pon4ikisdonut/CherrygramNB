@@ -16,6 +16,8 @@ import org.telegram.tgnet.TLRPC
 import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.Components.AnimatedEmojiDrawable
 import uz.unnarsx.cherrygram.core.CherrygramLogger
+import uz.unnarsx.cherrygram.core.ClientBadges
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers
 import uz.unnarsx.cherrygram.misc.Constants
 
 enum class BadgeHelper {
@@ -125,7 +127,7 @@ enum class BadgeHelper {
 
         @JvmStatic
         fun getCherrygramStatusId(user: TLRPC.User?): Long {
-            if (user == null) return 0L
+            if (user == null || HiddenUsers.mode(user.id) != HiddenUsers.VISIBLE || ClientBadges.color(user.id) != 0) return 0L
             return when {
                 user.id == Constants.Cherrygram_Owner -> Constants.CHERRY_EMOJI_ID_VERIFIED_BRA
                 DonatesManager.didUserDonate(user.id) -> Constants.CHERRY_EMOJI_ID_VERIFIED

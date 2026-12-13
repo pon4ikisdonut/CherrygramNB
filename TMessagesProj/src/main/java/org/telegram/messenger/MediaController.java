@@ -2946,6 +2946,20 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         }
     }
 
+    public boolean playSavedMusicList(MessagesController.SavedMusicList list) {
+        if (list == null || list.list.isEmpty()) return false;
+        // Switching profile music must not cancel unrelated downloads or video conversions.
+        clearPlaylist();
+        savedMusicPlaylistState = null;
+        currentSavedMusicList = list;
+        playlist.addAll(list.list);
+        for (MessageObject track : playlist) playlistMap.put(track.getId(), track);
+        forceLoopCurrentPlaylist = false;
+        currentPlaylistNum = 0;
+        if (SharedConfig.shuffleMusic) buildShuffledPlayList();
+        return playMessage(list.list.get(0));
+    }
+
     public boolean setPlaylist(ArrayList<MessageObject> messageObjects, MessageObject current, long mergeDialogId, PlaylistGlobalSearchParams globalSearchParams) {
         return setPlaylist(messageObjects, current, mergeDialogId, true, globalSearchParams);
     }

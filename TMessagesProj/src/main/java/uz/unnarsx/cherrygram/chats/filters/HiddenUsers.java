@@ -25,8 +25,7 @@ public final class HiddenUsers {
     private HiddenUsers() {}
 
     public static boolean enabled() {
-        return CherrygramNBConfig.INSTANCE.getCompletelyHideUsersEnabled()
-                || CherrygramNBConfig.INSTANCE.getHideUsersByIdSpoilerEnabled();
+        return CherrygramNBConfig.hasHiddenUsers();
     }
 
     public static int mode(long userId) {
@@ -165,8 +164,12 @@ public final class HiddenUsers {
         TLRPC.Message msg = object.messageOwner;
         int account = object.currentAccount;
         int result = authorMode(account, msg);
+        if (result == HIDDEN) return HIDDEN;
         if (object.replyMessageObject != null && object.replyMessageObject.messageOwner != null) {
-            result = Math.max(result, authorMode(account, object.replyMessageObject.messageOwner));
+            TLRPC.Message reply = object.replyMessageObject.messageOwner;
+            result = Math.max(result, authorMode(account, reply));
+            if (result == HIDDEN) return HIDDEN;
+            result = Math.max(result, mentions(account, reply.entities, reply.message));
         }
         if (msg.reply_to != null) {
             result = Math.max(result, mode(peerId(msg.reply_to.reply_to_peer_id)));

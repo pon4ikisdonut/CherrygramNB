@@ -747,7 +747,7 @@ public class ApplicationLoader extends Application {
     }
 
     public void onResume() {
-
+        uz.unnarsx.cherrygram.core.ClientBadges.refreshIfNeeded();
     }
 
     public boolean onPause() {

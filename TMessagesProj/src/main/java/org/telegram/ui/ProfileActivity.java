@@ -138,6 +138,7 @@ import androidx.viewpager.widget.ViewPager;
 import org.telegram.PhoneFormat.PhoneFormat;
 import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
+import uz.unnarsx.cherrygram.core.ClientBadges;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.AuthTokensHelper;
 import org.telegram.messenger.BillingController;
@@ -273,7 +274,7 @@ import org.telegram.ui.Components.Premium.ProfilePremiumCell;
 import org.telegram.ui.Components.Premium.boosts.UserSelectorBottomSheet;
 import org.telegram.ui.Components.ProfileGalleryView;
 import org.telegram.ui.Components.ProfileGooeyView;
-import org.telegram.ui.Components.ProfileMusicView;
+import uz.unnarsx.cherrygram.profile.ProfileTrackCell;
 import org.telegram.ui.Components.ProfileBalanceView;
 import org.telegram.ui.Wallet.ProfileWalletCardDialog;
 import org.telegram.ui.Components.RLottieDrawable;
@@ -420,7 +421,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private CGProfileAvatarEffectsLayout avatarContainer2;
     private ProfileActionsView actionsView;
     private MessagesController.SavedMusicList savedMusicList;
-    private ProfileMusicView musicView;
     private ProfileBalanceView balanceView;
     private AnimatedStatusView animatedStatusView;
     private AvatarImageView avatarImage;
@@ -750,7 +750,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int balanceDividerRow;
     private int blockedUsersRow;
     private int membersSectionRow;
-    private boolean hasMusic;
+    private int musicRow;
+    private long musicDocumentId;
     private boolean hasBalance;
 
     private int sharedMediaRow;
@@ -1379,8 +1380,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (actionsView != null) {
                 actionsView.setActionsColor(btnColor, hasColorById);
             }
-            if (musicView != null) {
-                musicView.setButtonColor(btnColor, hasColorById);
+            if (balanceView != null) {
+                balanceView.setButtonColor(btnColor, hasColorById);
             }
             if (buttonsGlass != null) {
                 buttonsGlass.setButtonColor(btnColor, hasColorById);
@@ -3196,8 +3197,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             actionsView.setParentExpanded(1f);
                         }
                         setButtonsPhotoProgress(1f);
-                        if (musicView != null) {
-                            musicView.setParentExpanded(1f);
+                        if (balanceView != null) {
+                            balanceView.setParentExpanded(1f);
                         }
                         if (ratingView != null) {
                             ratingView.setParentExpanded(1f);
@@ -3886,11 +3887,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         sharedMediaLayout.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.MATCH_PARENT));
 //        sharedMediaLayout.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
         if (userId == 0 || imageUpdater == null || myProfile) {
-            musicView = new ProfileMusicView(context, resourcesProvider);
             balanceView = new ProfileBalanceView(context, resourcesProvider);
-            musicView.setTrailingView(balanceView);
             if (buttonsGlass != null) {
-                musicView.setGlassFactory(buttonsGlass.actionsFactory);
+                balanceView.setGlassFactory(buttonsGlass.actionsFactory);
             }
             balanceView.setOnClickListener(v -> {
                 if (userInfo != null && userInfo.wallet_card != null && getParentActivity() != null) {
@@ -3898,53 +3897,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             getMessagesController().getUser(userId), userInfo.wallet_card));
                 }
             });
-            musicView.setColor(peerColor);
-            if (userInfo != null && userInfo.saved_music != null) {
-                musicView.setMusicDocument(userInfo.saved_music);
-            }
-            musicView.setOnClickListener(v -> {
-                if (savedMusicList == null) {
-                    if (
-                        MediaController.getInstance().currentSavedMusicList != null &&
-                        MediaController.getInstance().currentSavedMusicList.currentAccount == currentAccount &&
-                        MediaController.getInstance().currentSavedMusicList.dialogId == getDialogId()) {
-                        savedMusicList = MediaController.getInstance().currentSavedMusicList;
-                    } else {
-                        savedMusicList = new MessagesController.SavedMusicList(currentAccount, getDialogId());
-                        if (userInfo != null && userInfo.saved_music != null) {
-                            savedMusicList.setup(userInfo.saved_music);
-                        }
-                    }
-                }
-                if (!savedMusicList.list.isEmpty()) {
-                    boolean sameList = false;
-                    if (
-                        MediaController.getInstance().currentSavedMusicList != savedMusicList ||
-                        !MediaController.getInstance().isPlayingMessage(savedMusicList.list.get(0))
-                    ) {
-                        MediaController.getInstance().cleanup();
-                    } else {
-                        sameList = true;
-                    }
-                    MediaController.getInstance().currentSavedMusicList = savedMusicList;
-                    MediaController.getInstance().getPlaylist().clear();
-                    MediaController.getInstance().getPlaylist().addAll(savedMusicList.list);
-                    if (!sameList) MediaController.getInstance().playMessage(savedMusicList.list.get(0));
-                    if (CherrygramAppearanceConfig.INSTANCE.getNewProfileDesign()) {
-                        if (sameList) {
-                            final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
-                            if (MediaController.getInstance().isMessagePaused()) {
-                                MediaController.getInstance().playMessage(playing);
-                            } else {
-                                MediaController.getInstance().pauseMessage(playing);
-                            }
-                        }
-                        return;
-                    }
-                    showDialog(new AudioPlayerAlert(getContext(), getResourceProvider()));
-                }
-            });
-
+            balanceView.setColor(peerColor);
             actionsView = new ProfileActionsView(context, cgActionsHeight());
             setActionsMode();
             updateNotifications(false);
@@ -4723,6 +4676,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
             } else if (position == bizLocationRow) {
                 openLocation(false);
+            } else if (position == musicRow) {
+                playProfileMusic(true);
             } else if (position == channelRow) {
                 if (CherrygramAppearanceConfig.INSTANCE.getProfileChannelPreview() && userInfo == null && chatInfo != null && chatInfo.linked_chat_id != 0) {
                     openDiscussion();
@@ -5613,8 +5568,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (actionsView != null) {
             avatarContainer2.addView(actionsView, LayoutHelper.createFrame(-1, -1));
         }
-        if (musicView != null) {
-            avatarContainer2.addView(musicView, LayoutHelper.createFrame(-1, -1));
+        if (balanceView != null) {
             avatarContainer2.addView(balanceView, LayoutHelper.createFrame(-1, -1));
         }
         avatarImage.setAvatarsViewPager(avatarsViewPager);
@@ -6335,7 +6289,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int getActionsExtraHeight(boolean withPills) {
         if (userId != 0 && imageUpdater != null && !myProfile)
             return 0;
-        return cgActionsHeight() + dp(withPills && (hasMusic || hasBalance) ? 25 : 0);
+        return cgActionsHeight() + dp(withPills && hasBalance ? 25 : 0);
     }
 
     private int getHeaderExtraHeight() {
@@ -6593,8 +6547,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             actionsView.setParentExpanded(value);
         }
         setButtonsPhotoProgress(value);
-        if (musicView != null) {
-            musicView.setParentExpanded(value);
+        if (balanceView != null) {
+            balanceView.setParentExpanded(value);
         }
         if (searchItem != null) {
             searchItem.setAlpha(1.0f - value);
@@ -6667,7 +6621,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         onlineTextView.setTranslationY(getOnlineTextViewTranslationYWithOffsets(Math.max(minOnlineY, onlineTextViewY)));
 
         updateActionsPosition();
-        updateMusicPosition();
+        updateBalancePosition();
 
         final Object onlineTextViewTag = onlineTextView.getTag();
         int statusColor;
@@ -8253,8 +8207,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (actionsView != null) {
             actionsView.setGlassFactory(buttonsGlass.actionsFactory);
         }
-        if (musicView != null) {
-            musicView.setGlassFactory(buttonsGlass.actionsFactory);
+        if (balanceView != null) {
+            balanceView.setGlassFactory(buttonsGlass.actionsFactory);
         }
         simpleActionBar.setButtonsGlass(buttonsGlass.headerFactory);
         simpleActionBar.setMenuGlassStroke(false);
@@ -9286,7 +9240,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         updateEmojiStatusEffectPosition();
         updateActionsPosition();
-        updateMusicPosition();
+        updateBalancePosition();
     }
 
     public void calculatePositionsOnFirstLoad() {
@@ -10250,8 +10204,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             actionsView.setParentExpanded(0);
                         }
                         setButtonsPhotoProgress(0);
-                        if (musicView != null) {
-                            musicView.setParentExpanded(0);
+                        if (balanceView != null) {
+                            balanceView.setParentExpanded(0);
                         }
                     }
                     openAnimationInProgress = false;
@@ -10314,14 +10268,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 actionsView.setParentExpanded(progress);
             }
             setButtonsPhotoProgress(progress);
-            if (musicView != null) {
-                musicView.setParentExpanded(progress);
+            if (balanceView != null) {
+                balanceView.setParentExpanded(progress);
             }
             if (ratingView != null) {
                 ratingView.setParentExpanded(progress);
             }
             updateActionsPosition();
-            updateMusicPosition();
+            updateBalancePosition();
         }
 
         listView.setAlpha(progress);
@@ -11180,7 +11134,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         botTonBalanceRow = -1;
         channelBalanceRow = -1;
         balanceDividerRow = -1;
-        hasMusic = false;
+        musicRow = -1;
+        musicDocumentId = 0;
         hasBalance = userId != 0 && userInfo != null && userInfo.wallet_card != null
                 && (imageUpdater == null || myProfile);
 
@@ -11228,12 +11183,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         if (userId != 0) {
             TLRPC.User user = getMessagesController().getUser(userId);
-            if (userInfo != null && userInfo.saved_music != null && (imageUpdater == null || myProfile)) {
-                hasMusic = true;
-            }
-
             if (emptyRow < 0 && emptyRow2 < 0) {
-                if (hasMusic || hasBalance || peerColor != null || actionsView == null) {
+                if (hasBalance || peerColor != null || actionsView == null) {
                     emptyRow2 = rowCount++;
                 } else {
                     emptyRow = rowCount++;
@@ -11326,6 +11277,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (!isBot && userInfo != null && userInfo.unofficial_security_risk) {
                     unofficialSecurityRiskRow = rowCount++;
                     unofficialSecurityRiskDividerRow = rowCount++;
+                }
+
+                if (userInfo != null && userInfo.saved_music != null && (imageUpdater == null || myProfile)) {
+                    musicRow = rowCount++;
+                    musicDocumentId = userInfo.saved_music.id;
                 }
 
                 if (CherrygramAppearanceConfig.INSTANCE.getProfileChannelPreview() && (userInfo != null && (userInfo.flags2 & 64) != 0 && (profileChannelMessageFetcher == null || !profileChannelMessageFetcher.loaded || !profileChannelMessageFetcher.messageObjects.isEmpty()))) {
@@ -11468,7 +11424,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
         } else if (isTopic) {
             if (emptyRow < 0 && emptyRow2 < 0) {
-                if (hasMusic || hasBalance || peerColor != null || actionsView == null) {
+                if (hasBalance || peerColor != null || actionsView == null) {
                     emptyRow2 = rowCount++;
                 } else {
                     emptyRow = rowCount++;
@@ -11488,7 +11444,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         } else if (chatId != 0) {
             if (chatInfo != null && (!TextUtils.isEmpty(chatInfo.about) || chatInfo.location instanceof TLRPC.TL_channelLocation) || ChatObject.isPublic(currentChat)) {
                 if (emptyRow < 0 && emptyRow2 < 0) {
-                    if (hasMusic || hasBalance || peerColor != null || actionsView == null) {
+                    if (hasBalance || peerColor != null || actionsView == null) {
                         emptyRow2 = rowCount++;
                     } else {
                         emptyRow = rowCount++;
@@ -11525,7 +11481,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
             }
             if (emptyRow < 0 && emptyRow2 < 0) {
-                if (hasMusic || hasBalance || peerColor != null || actionsView == null) {
+                if (hasBalance || peerColor != null || actionsView == null) {
                     emptyRow2 = rowCount++;
                 } else {
                     emptyRow = rowCount++;
@@ -11703,16 +11659,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (actionsView != null) {
             actionsView.set(ProfileActionsView.KEY_JOIN, hasJoinRow);
         }
-        if (musicView != null) {
-            if (userInfo != null) {
-                musicView.setMusicDocument(userInfo.saved_music);
-            }
-            musicView.setVisibility(hasMusic ? View.VISIBLE : View.GONE);
+        if (balanceView != null) {
             if (hasBalance) {
                 balanceView.setBalance(userInfo.wallet_card.balance);
             }
             balanceView.setVisibility(hasBalance ? View.VISIBLE : View.GONE);
-            musicView.invalidate();
             balanceView.invalidate();
         }
     }
@@ -11866,7 +11817,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             actionsView.updatePosition(listView.getMeasuredWidth(), cgActionsHeight());
         } else {
             actionsView.clipHeight = -1;
-            float bottom = extraHeight + newTop - dp(hasMusic || hasBalance ? 25 : 0);
+            float bottom = extraHeight + newTop - dp(hasBalance ? 25 : 0);
             float height = Math.min(cgActionsHeight(), bottom - newTop);
             actionsView.updatePosition(bottom - height, height);
         }
@@ -11882,27 +11833,45 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
-    private void updateMusicPosition() {
-        if (musicView == null || onlineTextView == null) {
+    private void playProfileMusic(boolean openPlaylist) {
+        if (userInfo == null || userInfo.saved_music == null || getParentActivity() == null) return;
+        MediaController player = MediaController.getInstance();
+        if (ProfileTrackCell.matches(player.currentSavedMusicList, currentAccount, userId, userInfo.saved_music)) {
+            savedMusicList = player.currentSavedMusicList;
+        } else if (!ProfileTrackCell.matches(savedMusicList, currentAccount, userId, userInfo.saved_music)) {
+            savedMusicList = new MessagesController.SavedMusicList(currentAccount, userId);
+            savedMusicList.setup(userInfo.saved_music);
+        }
+        MessageObject playing = player.getPlayingMessageObject();
+        if (player.currentSavedMusicList != savedMusicList || playing == null || !savedMusicList.list.contains(playing)) {
+            if (!player.playSavedMusicList(savedMusicList)) return;
+        } else if (!openPlaylist && !player.isDownloadingCurrentMessage()) {
+            if (player.isMessagePaused()) {
+                player.playMessage(playing);
+            } else {
+                player.pauseMessage(playing);
+            }
+        }
+        if (openPlaylist) showDialog(new AudioPlayerAlert(getContext(), getResourceProvider()));
+    }
+
+    private void updateBalancePosition() {
+        if (balanceView == null || onlineTextView == null) {
             return;
         }
         final int newTop = ActionBar.getCurrentActionBarHeight() + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0);
-//        musicView.isOpeningLayout = openAnimationInProgress;
 
         if (openAnimationInProgress && playProfileAnimation == 2 && avatarContainer != null) {
-//            float vh = avatarContainer.getHeight() * avatarContainer.getScaleY();
-//            musicView.clipHeight = avatarContainer.getY() + vh;
-            musicView.setAlpha(avatarAnimationProgress);
-            musicView.updatePosition(listView.getMeasuredWidth() + cgActionsHeight(), getActionsExtraHeight() - cgActionsHeight());
+            balanceView.setAlpha(avatarAnimationProgress);
+            balanceView.updatePosition(listView.getMeasuredWidth() + cgActionsHeight(), getActionsExtraHeight() - cgActionsHeight());
         } else {
             if (openAnimationInProgress) {
-                musicView.setAlpha(avatarAnimationProgress);
+                balanceView.setAlpha(avatarAnimationProgress);
             }
 
-//            musicView.clipHeight = -1;
             float bottom = extraHeight + newTop + cgActionsHeight();
             float height = Math.min(getActionsExtraHeight(), bottom - newTop);
-            musicView.updatePosition(bottom - height, height - cgActionsHeight());
+            balanceView.updatePosition(bottom - height, height - cgActionsHeight());
         }
     }
 
@@ -12060,6 +12029,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 avatarImage.setAnimateFromImageReceiver(fromAvatarImage.getImageReceiver());
             }
             {
+                newString = ClientBadges.name(newString, user.id);
                 nameTextView.setText(newString);
                 if (simpleActionBar != null) {
                     simpleActionBar.setTitle(newString);
@@ -12359,6 +12329,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         title = Emoji.replaceEmoji(title, nameTextView.getPaint().getFontMetricsInt(), false);
                     } catch (Exception ignore) {
                     }
+                    if (!isTopic && chat.broadcast) title = ClientBadges.name(title, -chat.id);
                     if (nameTextView.setText(title)) {
                         changed = true;
                     }
@@ -12555,8 +12526,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (lockIconDrawable != null) {
             lockIconDrawable.setColorFilter(peerColor != null ? Color.WHITE : ColorUtils.blendARGB(getThemedColor(Theme.key_chat_lockIcon), Color.WHITE, avatarAnimationProgress), PorterDuff.Mode.MULTIPLY);
         }
-        if (musicView != null) {
-            musicView.setColor(peerColor);
+        if (balanceView != null) {
+            balanceView.setColor(peerColor);
         }
         AndroidUtilities.forEachViews(listView, view -> {
             if (view instanceof HeaderCell) {
@@ -12573,6 +12544,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 ((ProfileHoursCell) view).updateColors();
             } else if (view instanceof ProfileChannelCell) {
                 ((ProfileChannelCell) view).updateColors();
+            } else if (view instanceof ProfileTrackCell) {
+                ((ProfileTrackCell) view).updateColors();
             }
             final int viewType = listAdapter.getItemViewType(listView.getChildAdapterPosition(view));
             listAdapter.setBackground(view, viewType);
@@ -13867,6 +13840,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     view = new ProfilePremiumCell(mContext, viewType == VIEW_TYPE_PREMIUM_TEXT_CELL ? 0 : 1, resourcesProvider);
                     ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, resourcesProvider);
                     break;
+                case VIEW_TYPE_MUSIC:
+                    view = new ProfileTrackCell(mContext, resourcesProvider, currentAccount, userId, () -> playProfileMusic(false));
+                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, resourcesProvider);
+                    break;
                 case VIEW_TYPE_CHANNEL:
                     view = new ProfileChannelCell(ProfileActivity.this, userInfo != null, !ChatObject.isChannelCG(currentChat), resourcesProvider) {
                         @Override
@@ -14791,6 +14768,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 case VIEW_TYPE_BOT_APP:
                     break;
                 case VIEW_TYPE_MUSIC:
+                    ((ProfileTrackCell) holder.itemView).bind(userInfo != null ? userInfo.saved_music : null);
                     break;
             }
         }
@@ -14906,7 +14884,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         position == faqRow || position == policyRow || position == sendLogsRow || position == sendLastLogsRow ||
                         position == clearLogsRow || position == switchBackendRow || position == setAvatarRow ||
                         position == addToGroupButtonRow || position == premiumRow || position == premiumGiftingRow ||
-                        position == businessRow || position == liteModeRow || position == birthdayRow || position == channelRow ||
+                        position == businessRow || position == liteModeRow || position == birthdayRow || position == musicRow || position == channelRow ||
                         position == starsRow || position == tonRow || position == linkedCommunityRow || position == idDcRow;
             }
             if (holder.itemView instanceof UserCell) {
@@ -14994,6 +14972,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 return VIEW_TYPE_LOCATION;
             } else if (position == bizHoursRow) {
                 return VIEW_TYPE_HOURS;
+            } else if (position == musicRow) {
+                return VIEW_TYPE_MUSIC;
             } else if (position == channelRow) {
                 return VIEW_TYPE_CHANNEL;
             } else if (position == botAppRow) {
@@ -16167,6 +16147,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private class DiffCallback extends DiffUtil.Callback {
+        final long oldMusicDocumentId = musicDocumentId;
 
         int oldRowCount;
 
@@ -16214,6 +16195,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         @Override
         public boolean areContentsTheSame(int oldItemPosition, int newItemPosition) {
+            if (newItemPosition == musicRow && oldMusicDocumentId != musicDocumentId) return false;
             return areItemsTheSame(oldItemPosition, newItemPosition);
         }
 
@@ -16307,6 +16289,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             put(++pointer, bizHoursRow, sparseIntArray);
             put(++pointer, bizLocationRow, sparseIntArray);
             put(++pointer, birthdayRow, sparseIntArray);
+            put(++pointer, musicRow, sparseIntArray);
             put(++pointer, channelRow, sparseIntArray);
             put(++pointer, botStarsBalanceRow, sparseIntArray);
             put(++pointer, botTonBalanceRow, sparseIntArray);

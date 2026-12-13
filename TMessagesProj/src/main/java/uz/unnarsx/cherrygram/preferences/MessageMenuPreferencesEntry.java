@@ -12,7 +12,6 @@ package uz.unnarsx.cherrygram.preferences;
 import static org.telegram.messenger.LocaleController.getString;
 
 import static uz.unnarsx.cherrygram.preferences.helpers.SettingsHelper.applyNewSpan;
-import static uz.unnarsx.cherrygram.preferences.helpers.SettingsHelper.applyProSpan;
 
 import android.os.Build;
 import android.view.View;
@@ -67,7 +66,7 @@ public class MessageMenuPreferencesEntry extends BaseCGPreferencesEntry {
                     SettingsHelper.asSwitchCG
                             (
                                     enableNewMessageMenuRow,
-                                    applyProSpan(getString(R.string.CP_BlurMessageMenu), getResourceProvider()),
+                                    getString(R.string.CP_BlurMessageMenu),
                                     getString(R.string.CP_BlurMessageMenu_Desc)
                             )
                     .setChecked(CherrygramMessagesConfig.INSTANCE.getBlurMessageMenuBackground())
@@ -126,7 +125,7 @@ public class MessageMenuPreferencesEntry extends BaseCGPreferencesEntry {
                 SettingsHelper.asSwitchCG
                         (
                             messageMenuItemsCompactViewRow,
-                            applyProSpan(getString(R.string.CP_MessageMenuCompactLayout), getResourceProvider()),
+                            getString(R.string.CP_MessageMenuCompactLayout),
                             getString(R.string.CP_MessageMenuCompactLayout_Desc) + "\n\n" + getString(R.string.CP_MessageMenuCompactLayout_Dot)
                         )
                 .setChecked(CherrygramMessagesConfig.INSTANCE.getMsgMenuItemsCompactView())
