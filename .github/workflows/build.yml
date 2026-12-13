@@ -147,6 +147,12 @@ jobs:
           chmod +x ./gradlew
           ./gradlew :TMessagesProj_AppStandalone:generateProguardDict --console=plain
 
+      - name: Test local visibility and badge lists
+        if: github.event_name == 'pull_request'
+        run: |
+          ./gradlew :TMessagesProj:testReleaseUnitTest --tests 'uz.unnarsx.cherrygram.core.*' \
+            -PIS_BETA=true --console=plain
+
       - name: Build CherrygramNB APK
         env:
           CHERRYGRAM_KEY_PASSWORD: ${{ secrets.CHERRYGRAM_KEY_PASSWORD }}

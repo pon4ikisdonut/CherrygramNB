@@ -109,7 +109,7 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
         filteredLetters = null;
         filteredSections = null;
         filteredPhonebook = null;
-        if (!uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.INSTANCE.getCompletelyHideUsersEnabled()) return;
+        if (!uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.hasCompletelyHiddenUsers()) return;
         HashMap<String, ArrayList<TLRPC.TL_contact>> sections = visibleSections();
         ArrayList<String> letters = visibleLetters();
         filteredLetters = new ArrayList<>();

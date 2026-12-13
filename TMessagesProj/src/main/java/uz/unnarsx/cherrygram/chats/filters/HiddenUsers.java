@@ -10,6 +10,7 @@ import org.telegram.tgnet.TLRPC;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.ToLongFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -30,8 +31,7 @@ public final class HiddenUsers {
 
     public static int mode(long userId) {
         if (userId <= 0) return VISIBLE;
-        if (CherrygramNBConfig.isUserCompletelyHidden(userId)) return HIDDEN;
-        return CherrygramNBConfig.isUserSpoilerHidden(userId) ? SPOILER : VISIBLE;
+        return CherrygramNBConfig.userHidingMode(userId);
     }
 
     public static int dialogMode(int account, long id) {
@@ -41,6 +41,24 @@ public final class HiddenUsers {
             return chat == null ? VISIBLE : mode(chat.user_id);
         }
         return mode(id);
+    }
+
+    /** Return the existing list for read-only use unless a row actually needs hiding. */
+    public static <T> ArrayList<T> visiblePeers(int account, ArrayList<T> source, ToLongFunction<T> dialogId) {
+        if (source == null || !CherrygramNBConfig.hasCompletelyHiddenUsers()) return source;
+        ArrayList<T> result = null;
+        for (int i = 0, count = source.size(); i < count; i++) {
+            T peer = source.get(i);
+            if (peer == null || dialogMode(account, dialogId.applyAsLong(peer)) == HIDDEN) {
+                if (result == null) {
+                    result = new ArrayList<>(count - 1);
+                    for (int j = 0; j < i; j++) result.add(source.get(j));
+                }
+            } else if (result != null) {
+                result.add(peer);
+            }
+        }
+        return result == null ? source : result;
     }
 
     public static long userId(Object object) {

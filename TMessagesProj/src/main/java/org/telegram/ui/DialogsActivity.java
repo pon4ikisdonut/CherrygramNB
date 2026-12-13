@@ -8029,6 +8029,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else {
             floatingForceVisible = false;
         }
+        // Pagination runs on every scroll. The adapter already counts the visible dialogs,
+        // including a folder's archived items, when it builds the current list.
+        int visibleDialogs = viewPage.dialogsAdapter != null ? viewPage.dialogsAdapter.getDialogsCount()
+                : getDialogsArray(currentAccount, viewPage.dialogsType, folderId, dialogsListFrozen).size();
         boolean loadArchived = false;
         boolean loadArchivedFromCache = false;
         boolean load = false;
@@ -8038,7 +8042,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (viewPage.selectedType >= 0 && viewPage.selectedType < dialogFilters.size()) {
                 MessagesController.DialogFilter filter = dialogFilters.get(viewPage.selectedType);
                 if ((filter.flags & MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_ARCHIVED) == 0) {
-                    if (visibleItemCount > 0 && lastVisibleItem >= getDialogsArray(currentAccount, viewPage.dialogsType, 1, dialogsListFrozen).size() - 10 ||
+                    if (visibleItemCount > 0 && lastVisibleItem >= visibleDialogs - 10 ||
                             visibleItemCount == 0 && !getMessagesController().isDialogsEndReached(1)) {
                         loadArchivedFromCache = !getMessagesController().isDialogsEndReached(1);
                         if (loadArchivedFromCache || !getMessagesController().isServerDialogsEndReached(1)) {
@@ -8048,7 +8052,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             }
         }
-        if (visibleItemCount > 0 && lastVisibleItem >= getDialogsArray(currentAccount, viewPage.dialogsType, folderId, dialogsListFrozen).size() - 10 ||
+        if (visibleItemCount > 0 && lastVisibleItem >= visibleDialogs - 10 ||
                 visibleItemCount == 0 && (viewPage.dialogsType == 7 || viewPage.dialogsType == 8 || isPageUnreadOnly(viewPage)) && !getMessagesController().isDialogsEndReached(folderId)) {
             loadFromCache = !getMessagesController().isDialogsEndReached(folderId);
             if (loadFromCache || !getMessagesController().isServerDialogsEndReached(folderId)) {
@@ -11483,12 +11487,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @NonNull
     public ArrayList<TLRPC.Dialog> getDialogsArray(int currentAccount, int dialogsType, int folderId, boolean frozen) {
         ArrayList<TLRPC.Dialog> source = getUnfilteredDialogsArray(currentAccount, dialogsType, folderId, frozen);
-        if (source == null || !uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.INSTANCE.getCompletelyHideUsersEnabled()) return source;
-        ArrayList<TLRPC.Dialog> visible = new ArrayList<>(source.size());
-        for (TLRPC.Dialog dialog : source) {
-            if (dialog != null && HiddenUsers.dialogMode(currentAccount, dialog.id) != HiddenUsers.HIDDEN) visible.add(dialog);
-        }
-        return visible;
+        return HiddenUsers.visiblePeers(currentAccount, source, dialog -> dialog.id);
     }
 
     public ArrayList<TLRPC.Dialog> getUnfilteredDialogsArray(int currentAccount, int dialogsType, int folderId, boolean frozen) {

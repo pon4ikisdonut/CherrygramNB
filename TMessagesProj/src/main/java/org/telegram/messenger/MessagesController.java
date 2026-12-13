@@ -7872,6 +7872,7 @@ public class MessagesController extends BaseController implements NotificationCe
         if (chatFull != null && chatFull.linked_peers != null) {
             for (TL_communities.CommunityPeer peer : chatFull.linked_peers) {
                 final long dialogId = DialogObject.getPeerDialogId(peer.peer);
+                if (HiddenUsers.mode(dialogId) == HiddenUsers.HIDDEN) continue;
                 final TLRPC.Chat chat = getChat(-dialogId);
                 final TLRPC.User user = getUser(dialogId);
                 if (chat == null && user == null) {

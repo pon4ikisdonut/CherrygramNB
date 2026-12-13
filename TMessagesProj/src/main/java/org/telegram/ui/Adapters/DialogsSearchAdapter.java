@@ -220,10 +220,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
 
     public static ArrayList<TLRPC.TL_topPeer> visibleHints(int account) {
         ArrayList<TLRPC.TL_topPeer> hints = MediaDataController.getInstance(account).hints;
-        if (!uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.INSTANCE.getCompletelyHideUsersEnabled()) return hints;
-        ArrayList<TLRPC.TL_topPeer> visible = new ArrayList<>(hints);
-        visible.removeIf(hint -> HiddenUsers.mode(hint.peer.user_id) == HiddenUsers.HIDDEN);
-        return visible;
+        return HiddenUsers.visiblePeers(account, hints, hint -> hint.peer == null ? 0 : hint.peer.user_id);
     }
 
     public static class CategoryAdapterRecycler extends RecyclerListView.SelectionAdapter {

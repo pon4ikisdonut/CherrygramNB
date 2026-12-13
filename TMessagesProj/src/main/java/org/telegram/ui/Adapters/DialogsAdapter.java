@@ -1677,15 +1677,9 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
 
         MessagesController messagesController = MessagesController.getInstance(currentAccount);
 
-        ArrayList<TLRPC.Dialog> array;
-        if (communityId != 0) {
-            array = new ArrayList<>(messagesController.getDialogsByCommunity(communityId));
-            array.removeIf(d -> HiddenUsers.dialogMode(currentAccount, d.id) == HiddenUsers.HIDDEN);
-        } else {
-            array = parentFragment.getDialogsArray(currentAccount, dialogsType, folderId, dialogsListFrozen);
-            if (array == null) {
-                array = new ArrayList<>();
-            }
+        ArrayList<TLRPC.Dialog> array = parentFragment.getDialogsArray(currentAccount, dialogsType, folderId, dialogsListFrozen);
+        if (array == null) {
+            array = new ArrayList<>();
         }
 
         dialogsCount = array.size();
