@@ -22,7 +22,9 @@ import org.telegram.tgnet.RequestDelegate
 import org.telegram.tgnet.TLObject
 import org.telegram.tgnet.TLRPC
 import org.telegram.ui.Components.Reactions.ReactionsLayoutInBubble
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers
 import uz.unnarsx.cherrygram.core.configs.CherrygramChatsConfig
+import uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig
 
 class ChatSearchLocalFilter(private val account: Int) {
 
@@ -60,6 +62,8 @@ class ChatSearchLocalFilter(private val account: Int) {
     private var planKey: String? = null
     private var planReady = false
     private var active = false
+    private var filterHiddenUsers = false
+    private var hiddenSender = false
 
     private var senderIsLocal = false
     private var senderPeerId = 0L
@@ -100,8 +104,10 @@ class ChatSearchLocalFilter(private val account: Int) {
         cursor.fill(0)
         exhausted.fill(false)
         skipped.fill(0)
+        filterHiddenUsers = CherrygramNBConfig.hasCompletelyHiddenUsers()
 
         val sender = user?.id ?: chat?.let { -it.id } ?: 0L
+        hiddenSender = filterHiddenUsers && HiddenUsers.mode(sender) == HiddenUsers.HIDDEN
         if (sender == 0L || filter == null) {
             reset()
             return false
@@ -160,18 +166,20 @@ class ChatSearchLocalFilter(private val account: Int) {
     }
 
     fun sendRequest(source: Int, req: TLRPC.TL_messages_search, delegate: RequestDelegate, flags: Int): Int {
-        if (!active) {
+        if (!isActive()) {
             return ConnectionsManager.getInstance(account).sendRequest(req, delegate, flags)
         }
-        val scan = Scan(generation, source, senderIsLocal, senderPeerId, mediaFilter, delegate, flags, req.offset_id)
+        // Keep the original search request intact when only the visibility filter is enabled.
+        val scan = Scan(generation, source, active && senderIsLocal, senderPeerId,
+            if (active) mediaFilter else null, delegate, flags, req.offset_id)
         return loadPage(scan, req)
     }
 
-    fun isActive(): Boolean = active
+    fun isActive(): Boolean = active || filterHiddenUsers
 
-    fun isEndReached(source: Int, serverValue: Boolean): Boolean = if (active) exhausted[source] else serverValue
+    fun isEndReached(source: Int, serverValue: Boolean): Boolean = if (isActive()) exhausted[source] else serverValue
 
-    fun getOffsetId(source: Int, fallback: Int): Int = if (active) cursor[source] else fallback
+    fun getOffsetId(source: Int, fallback: Int): Int = if (isActive()) cursor[source] else fallback
 
     fun cancel() {
         generation++
@@ -259,15 +267,18 @@ class ChatSearchLocalFilter(private val account: Int) {
             val message = response.messages[consumed++]
             if (accepts(scan, message)) scan.matched.add(message) else scan.skipped++
         }
-        scan.users.addAll(response.users)
-        scan.chats.addAll(response.chats)
+        if (scan.matched.isNotEmpty()) {
+            scan.users.addAll(response.users)
+            scan.chats.addAll(response.chats)
+        }
         if (consumed > 0) {
             scan.cursor = response.messages[consumed - 1].id
         }
-        scan.exhausted = consumed == take && response.messages.size < req.limit
+        scan.exhausted = hiddenSender || scan.cursor == req.offset_id || consumed == take && response.messages.size < req.limit
 
         val found = scan.matched.size
-        val needMore = found == 0 || (found < WANTED_MATCHES && scan.pages < MAX_PAGES_PER_SCAN)
+        // An empty page has no UI row from which to continue paging.
+        val needMore = found == 0 || active && found < WANTED_MATCHES && scan.pages < MAX_PAGES_PER_SCAN
         if (!scan.exhausted && needMore) {
             val next = cloneRequest(req).apply { offset_id = scan.cursor }
             Utilities.stageQueue.postRunnable({
@@ -290,10 +301,11 @@ class ChatSearchLocalFilter(private val account: Int) {
     }
 
     private fun accepts(scan: Scan, message: TLRPC.Message): Boolean {
+        if (hiddenSender || filterHiddenUsers && HiddenUsers.messageMode(account, message, message.replyMessage) == HiddenUsers.HIDDEN) return false
         return if (scan.senderIsLocal) {
             MessageObject.getPeerId(message.from_id) == scan.senderPeerId
         } else {
-            matchesMediaType(message, scan.mediaFilter)
+            scan.mediaFilter == null || matchesMediaType(message, scan.mediaFilter)
         }
     }
 

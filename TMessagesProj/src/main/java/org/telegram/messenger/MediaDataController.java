@@ -115,6 +115,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import uz.unnarsx.cherrygram.chats.helpers.ChatsPasswordHelper;
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
 import uz.unnarsx.cherrygram.chats.filters.MessagesFilterHelper;
 import uz.unnarsx.cherrygram.core.LockAppActivity;
 import uz.unnarsx.cherrygram.core.configs.CherrygramChatsConfig;
@@ -3740,49 +3741,37 @@ public class MediaDataController extends BaseController {
         return updated;
     }
 
+    private int hiddenSearchCount;
+
     private void updateSearchResults() {
-        ArrayList<MessageObject> previousSearchResultMessages = new ArrayList<>(searchResultMessages);
+        // Preserve row identities across pages without rescanning the previous list for every hit.
+        HashMap<Integer, MessageObject> previous = new HashMap<>(searchResultMessages.size());
+        for (MessageObject old : searchResultMessages) previous.put(old.getId(), old);
         searchResultMessages.clear();
-        HashSet<Integer> messageIds = new HashSet<>();
-        for (int i = 0; i < searchServerResultMessages.size(); ++i) {
-            MessageObject m = searchServerResultMessages.get(i);
-            if ((!m.hasValidGroupId() || m.isPrimaryGroupMessage) && !messageIds.contains(m.getId())) {
-                MessageObject prev = null;
-                for (int j = 0; j < previousSearchResultMessages.size(); ++j) {
-                    if (previousSearchResultMessages.get(j).getId() == m.getId()) {
-                        prev = previousSearchResultMessages.get(j);
-                        break;
-                    }
-                }
-                if (prev != null) {
-                    m.copyStableParams(prev);
-                    m.mediaExists = prev.mediaExists;
-                    m.attachPathExists = prev.attachPathExists;
-                }
-                m.isSavedFiltered = true;
-                searchResultMessages.add(m);
-                messageIds.add(m.getId());
+        hiddenSearchCount = 0;
+        HashSet<Integer> ids = new HashSet<>();
+        appendSearchResults(searchServerResultMessages, true, ids, previous);
+        appendSearchResults(searchLocalResultMessages, false, ids, previous);
+    }
+
+    private void appendSearchResults(ArrayList<MessageObject> source, boolean server, HashSet<Integer> ids,
+                                     HashMap<Integer, MessageObject> previous) {
+        for (MessageObject message : source) {
+            if (server && message.hasValidGroupId() && !message.isPrimaryGroupMessage) continue;
+            if (!ids.add(message.getId())) continue;
+            // Mentions and saved replies can resolve after the raw server page was filtered.
+            if (HiddenUsers.messageMode(message) == HiddenUsers.HIDDEN) {
+                hiddenSearchCount++;
+                continue;
             }
-        }
-        for (int i = 0; i < searchLocalResultMessages.size(); ++i) {
-            MessageObject m = searchLocalResultMessages.get(i);
-            if (!messageIds.contains(m.getId())) {
-                MessageObject prev = null;
-                for (int j = 0; j < previousSearchResultMessages.size(); ++j) {
-                    if (previousSearchResultMessages.get(j).getId() == m.getId()) {
-                        prev = previousSearchResultMessages.get(j);
-                        break;
-                    }
-                }
-                if (prev != null) {
-                    m.copyStableParams(prev);
-                    m.mediaExists = prev.mediaExists;
-                    m.attachPathExists = prev.attachPathExists;
-                }
-                m.isSavedFiltered = true;
-                searchResultMessages.add(m);
-                messageIds.add(m.getId());
+            MessageObject old = previous.get(message.getId());
+            if (old != null && old != message) {
+                message.copyStableParams(old);
+                message.mediaExists = old.mediaExists;
+                message.attachPathExists = old.attachPathExists;
             }
+            message.isSavedFiltered = true;
+            searchResultMessages.add(message);
         }
     }
 
@@ -3803,13 +3792,15 @@ public class MediaDataController extends BaseController {
 
     public void clearFoundMessageObjects() {
         searchLocalFilter.reset();
+        hiddenSearchCount = 0;
         searchResultMessages.clear();
         searchServerResultMessages.clear();
         searchLocalResultMessages.clear();
     }
 
     public boolean isMessageFound(int messageId, boolean mergeDialog) {
-        return searchServerResultMessagesMap[mergeDialog ? 1 : 0].indexOfKey(messageId) >= 0;
+        MessageObject hit = searchServerResultMessagesMap[mergeDialog ? 1 : 0].get(messageId);
+        return hit != null && HiddenUsers.messageMode(hit) != HiddenUsers.HIDDEN;
     }
 
     public void searchMessagesInChat(String query, long dialogId, long mergeDialogId, int guid, int direction, long replyMessageId, TLRPC.User user, TLRPC.Chat chat, ReactionsLayoutInBubble.VisibleReaction reaction) {
@@ -3830,10 +3821,9 @@ public class MediaDataController extends BaseController {
     }
 
     public int getSearchCount() {
-        if (searchServerResultMessages.isEmpty()) {
-            return Math.max(Math.max(messagesSearchCount[0] + messagesSearchCount[1], messagesLocalSearchCount), searchServerResultMessages.size());
-        }
-        return Math.max(messagesSearchCount[0] + messagesSearchCount[1], searchServerResultMessages.size());
+        int total = Math.max(messagesSearchCount[0] + messagesSearchCount[1],
+                searchServerResultMessages.isEmpty() ? messagesLocalSearchCount : searchServerResultMessages.size());
+        return Math.max(searchResultMessages.size(), total - hiddenSearchCount);
     }
 
     public void setSearchedPosition(int index) {
@@ -3905,7 +3895,10 @@ public class MediaDataController extends BaseController {
                     if (searchLocalFilter.isActive()) {
                         getNotificationCenter().postNotificationName(NotificationCenter.chatSearchResultsLoading, guid);
                     }
-                    MessageObject messageObject = searchResultMessages.get(searchResultMessages.size() - 1);
+                    // A hidden trailing hit must still advance the server cursor.
+                    MessageObject messageObject = hiddenSearchCount > 0 && !searchServerResultMessages.isEmpty()
+                            ? searchServerResultMessages.get(searchServerResultMessages.size() - 1)
+                            : searchResultMessages.get(searchResultMessages.size() - 1);
                     if (messageObject.getDialogId() == dialogId && !messagesSearchEndReached[0]) {
                         max_id = searchLocalFilter.getOffsetId(0, messageObject.getId());
                         queryWithDialog = dialogId;
@@ -3938,6 +3931,7 @@ public class MediaDataController extends BaseController {
         } else if (firstQuery) {
             messagesSearchEndReached[0] = messagesSearchEndReached[1] = false;
             messagesSearchCount[0] = messagesSearchCount[1] = 0;
+            hiddenSearchCount = 0;
             searchResultMessages.clear();
             searchLocalResultMessages.clear();
             searchServerResultMessagesMap[0].clear();
@@ -4128,7 +4122,8 @@ public class MediaDataController extends BaseController {
                             updateSearchResults();
                             messagesSearchEndReached[queryWithDialogFinal == dialogId ? 0 : 1] = searchLocalFilter.isEndReached(queryWithDialogFinal == dialogId ? 0 : 1, res.messages.size() < req.limit);
                             messagesSearchCount[queryWithDialogFinal == dialogId ? 0 : 1] = Math.max(res instanceof TLRPC.TL_messages_messagesSlice || res instanceof TLRPC.TL_messages_channelMessages ? res.count : res.messages.size(), searchServerResultMessagesMap[queryWithDialogFinal == dialogId ? 0 : 1].size());
-                            if (searchServerResultMessages.isEmpty()) {
+                            if (searchResultMessages.isEmpty()) {
+                                lastReturnedNum = 0;
                                 getNotificationCenter().postNotificationName(NotificationCenter.chatSearchResultsAvailable, guid, 0, getMask(), (long) 0, 0, 0, jumpToMessage);
                             } else {
                                 if (added) {
@@ -4169,7 +4164,7 @@ public class MediaDataController extends BaseController {
         updateSearchResults();
         messagesSearchCount[0] = count;
         messagesSearchCount[1] = 0;
-        lastReturnedNum = num;
+        lastReturnedNum = Math.max(0, Math.min(num, searchResultMessages.size() - 1));
         getNotificationCenter().postNotificationName(NotificationCenter.chatSearchResultsAvailable, guid, 0, getMask(), getUserConfig().getClientUserId(), lastReturnedNum, getSearchCount(), true);
     }
 

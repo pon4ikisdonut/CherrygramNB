@@ -179,12 +179,16 @@ public final class HiddenUsers {
 
     public static int messageMode(MessageObject object) {
         if (object == null || object.messageOwner == null || !enabled()) return VISIBLE;
-        TLRPC.Message msg = object.messageOwner;
-        int account = object.currentAccount;
+        return messageMode(object.currentAccount, object.messageOwner,
+                object.replyMessageObject == null ? object.messageOwner.replyMessage : object.replyMessageObject.messageOwner);
+    }
+
+    /** Search pages are filtered before Telegram creates their MessageObjects. */
+    public static int messageMode(int account, TLRPC.Message msg, TLRPC.Message reply) {
+        if (msg == null || !enabled()) return VISIBLE;
         int result = authorMode(account, msg);
         if (result == HIDDEN) return HIDDEN;
-        if (object.replyMessageObject != null && object.replyMessageObject.messageOwner != null) {
-            TLRPC.Message reply = object.replyMessageObject.messageOwner;
+        if (reply != null) {
             result = Math.max(result, authorMode(account, reply));
             if (result == HIDDEN) return HIDDEN;
             result = Math.max(result, mentions(account, reply.entities, reply.message));
