@@ -145,7 +145,7 @@ jobs:
       - name: Generate Proguard Dictionaries
         run: |
           chmod +x ./gradlew
-          ./gradlew :TMessagesProj_AppStandalone:generateProguardDictAfatStandalone --console=plain
+          ./gradlew :TMessagesProj_AppStandalone:generateProguardDict --console=plain
 
       - name: Build CherrygramNB APK
         env:

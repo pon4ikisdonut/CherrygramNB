@@ -349,4 +349,5 @@
     <string name="CGNB_DialogCannedResponses">Шаблони відповідей (роздільник ;)</string>
     <string name="CGNB_DialogAutoresponderText">Текст автовідповідача</string>
     <string name="CGNB_PinSet">PIN встановлено: %1$s</string>
+    <string name="CGNB_BasedOnCherrygram">На основі Cherrygram</string>
 </resources>

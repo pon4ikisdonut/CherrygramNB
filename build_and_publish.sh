@@ -43,7 +43,7 @@ fi
 DICT_DIR="TMessagesProj_AppStandalone/build/tmp/dictionary"
 if [ ! -f "$DICT_DIR/class_obfuscation_dictionary.txt" ]; then
     echo "[*] Generating Proguard dictionaries..."
-    ./gradlew :TMessagesProj_AppStandalone:generateProguardDictAfatStandalone --console=plain
+    ./gradlew :TMessagesProj_AppStandalone:generateProguardDict --console=plain
 fi
 
 echo "============================================="

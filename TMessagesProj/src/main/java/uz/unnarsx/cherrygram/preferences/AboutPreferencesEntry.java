@@ -1,10 +1,13 @@
 /**
  * This is the source code of Cherrygram for Android.
- * It is licensed under GNU GPL v. 2 or later.
- * You should have received a copy of the license in this archive (see LICENSE).
- * Please, be respectful and credit the original author if you use this code.
+ *
+ * We do not and cannot prevent the use of our code,
+ * but be respectful and credit the original author.
  *
  * Copyright github.com/arsLan4k1390, 2022-2026.
+ *
+ * Licensed under the GNU GPL v. 3 or later, with the additional terms
+ * in ADDITIONAL_TERMS.md at the root of the repository.
  */
 
 package uz.unnarsx.cherrygram.preferences;
@@ -56,6 +59,7 @@ public class AboutPreferencesEntry extends BaseCGPreferencesEntry {
     private final int githubRow = 9;
     private final int crowdinRow = 10;
     private final int policyRow = 11;
+    private final int upstreamRow = 12;
 
     private TLRPC.Chat cherrygramSupportChat;
     private boolean cherrygramSupportChatLoaded;
@@ -112,17 +116,14 @@ public class AboutPreferencesEntry extends BaseCGPreferencesEntry {
         items.add(UItem.asButton(chatRow, R.drawable.msg_discuss_solar, getString(R.string.CGP_ToChat), "@" + Constants.CG_CHAT_USERNAME));
         items.add(UItem.asShadow(null));
 
-        if (!CherrygramCoreConfig.isStandalonePremiumBuild()) {
-            String value;
-            if (CherrygramCoreConfig.isStandaloneBetaBuild() || CherrygramCoreConfig.isDevBuild()) {
-                value = "GitHub";
-            } else {
-                value = "commit " + BuildConfig.GIT_COMMIT_HASH.substring(0, 8);
-            }
-            items.add(UItem.asButton(githubRow, R.drawable.github_cat, getString(R.string.CGP_Source), value)
-                    .slug("source_code")
-            );
-        }
+        items.add(UItem.asButton(upstreamRow, R.drawable.github_cat, getString(R.string.CGNB_BasedOnCherrygram), "arsLan4k1390"));
+
+        String hash = BuildConfig.GIT_COMMIT_HASH;
+        String value = CherrygramCoreConfig.isStandaloneBetaBuild() || CherrygramCoreConfig.isDevBuild() || hash.length() < 8
+                ? "GitHub" : "commit " + hash.substring(0, 8);
+        items.add(UItem.asButton(githubRow, R.drawable.github_cat, getString(R.string.CGP_Source), value)
+                .slug("source_code")
+        );
 
         items.add(UItem.asButton(crowdinRow, R.drawable.msg_translate_solar, getString(R.string.CGP_Crowdin), "Crowdin")
                 .slug("crowdin")
@@ -153,6 +154,8 @@ public class AboutPreferencesEntry extends BaseCGPreferencesEntry {
             if (cgCommunity != null) {
                 showDialog(new CommunitySheet(this, cgCommunity.linked_community_id));
             }
+        } else if (item.id == upstreamRow) {
+            Browser.openUrl(getContext(), "https://github.com/arsLan4k1390/Cherrygram");
         } else if (item.id == githubRow) {
             if (CherrygramCoreConfig.isStandaloneBetaBuild() || CherrygramCoreConfig.isDevBuild()) {
                 Browser.openUrl(getContext(), Constants.CG_GITHUB_URL);
