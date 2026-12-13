@@ -127,7 +127,7 @@ CherrygramNB includes an automated publisher (`scripts/bot_publisher.py`):
 CherrygramNB features fully automated builds on GitHub Actions (`.github/workflows/build.yml`):
 * **Automatic Triggers:** Builds on push to `main`, release tags (`v*`), and PRs.
 * **Manual Dispatch:** Supports triggering builds from GitHub Actions UI with custom options (`release` / `beta`, target ABI, and Telegram publishing toggle).
-* **Artifact Upload:** Built APKs are automatically uploaded to workflow artifacts (`actions/upload-artifact@v4`).
+* **Artifact Upload:** Built APKs are automatically uploaded to workflow artifacts. Pull requests also run unit tests for the hiding rules and badge lists before building the APK.
 * **Optional Secrets:**
   * `KEYSTORE_BASE64`: Base64-encoded release keystore (`cherrygramnb.jks`). If not set, a CI test keystore is generated automatically.
   * `CHERRYGRAM_KEY_PASSWORD`: Keystore and key password.

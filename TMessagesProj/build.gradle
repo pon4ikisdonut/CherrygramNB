@@ -229,7 +229,7 @@ android {
         }
 
         def targetAbi = project.findProperty("TARGET_ABI") ?: project.findProperty("targetAbi") ?: project.findProperty("abi")
-        if (targetAbi != null && !targetAbi.toString().isEmpty()) {
+        if (targetAbi != null && !targetAbi.toString().isEmpty() && targetAbi.toString() != "all") {
             ndk {
                 abiFilters targetAbi.toString()
             }
@@ -343,7 +343,6 @@ def getProps(String propName) {
         return ""
     }
 }
-apply plugin: 'com.google.gms.google-services'
 
 task checkVisibility {
     doFirst {
