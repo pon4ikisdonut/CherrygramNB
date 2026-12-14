@@ -41,9 +41,6 @@ object CherrygramAppearanceConfig {
     /** Appearance start */
     var iconBasedSplash by sharedPreferences.boolean("AP_IconBasedSplash", false)
 
-    var appIconSeason by sharedPreferences.string("AP_AppIconSeason", "")
-    var appIconBeforeSeason by sharedPreferences.string("AP_AppIconBeforeSeason", "")
-
     const val ICON_REPLACE_NONE = 0
     const val ICON_REPLACE_SOLAR = 1
 

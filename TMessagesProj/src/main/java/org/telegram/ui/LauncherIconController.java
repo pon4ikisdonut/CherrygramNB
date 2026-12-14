@@ -8,8 +8,6 @@ import android.os.Build;
 
 import androidx.core.content.pm.ShortcutManagerCompat;
 
-import java.util.Calendar;
-
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MediaDataController;
@@ -17,7 +15,6 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.ui.ActionBar.Theme;
 
-import uz.unnarsx.cherrygram.core.CherrygramLogger;
 import uz.unnarsx.cherrygram.core.configs.CherrygramAppearanceConfig;
 
 public class LauncherIconController {
@@ -112,43 +109,6 @@ public class LauncherIconController {
 
     /** Cherrygram start */
     private static int appliedSplashTheme;
-
-    public static void applySeasonalIconIfNeeded() {
-        try {
-            Calendar now = Calendar.getInstance();
-            int month = now.get(Calendar.MONTH);
-            int year = now.get(Calendar.YEAR);
-            boolean winter = month == Calendar.DECEMBER || month == Calendar.JANUARY || month == Calendar.FEBRUARY;
-            String season = winter ? "winter_" + (month == Calendar.DECEMBER ? year : year - 1) : "rest_" + year;
-
-            CherrygramAppearanceConfig config = CherrygramAppearanceConfig.INSTANCE;
-            if (season.equals(config.getAppIconSeason())) return;
-            config.setAppIconSeason(season);
-
-            LauncherIcon current = getCurrentIcon();
-            if (winter) {
-                if (current != LauncherIcon.CHERRY_NY && current != LauncherIcon.DARK_NY) {
-                    config.setAppIconBeforeSeason(current.name());
-                    setIcon(LauncherIcon.CHERRY_NY);
-                }
-            } else {
-                String before = config.getAppIconBeforeSeason();
-                config.setAppIconBeforeSeason("");
-                if (current == LauncherIcon.CHERRY_NY && before != null && !before.isEmpty()) {
-                    LauncherIcon restore = LauncherIcon.CHERRY;
-                    for (LauncherIcon icon : LauncherIcon.values()) {
-                        if (icon.name().equals(before)) {
-                            restore = icon;
-                            break;
-                        }
-                    }
-                    setIcon(restore);
-                }
-            }
-        } catch (Exception e) {
-            CherrygramLogger.e(e);
-        }
-    }
 
     public static LauncherIcon getCurrentIcon() {
         for (LauncherIcon icon : LauncherIcon.values()) {

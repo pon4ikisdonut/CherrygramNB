@@ -878,7 +878,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         //}
         checkFrameMetrics();
 
-        LauncherIconController.applySeasonalIconIfNeeded();
+        // Disabling the active launcher alias during startup closes the activity on Android 15.
+        // Keep the selected NB icon until the user changes it in Appearance.
         LauncherIconController.applySplashTheme(this, LauncherIconController.getCurrentIcon());
     }
 
