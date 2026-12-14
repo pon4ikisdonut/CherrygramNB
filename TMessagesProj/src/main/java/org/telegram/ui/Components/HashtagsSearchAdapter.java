@@ -15,6 +15,8 @@ import org.telegram.ui.Stories.StoriesController;
 
 import java.util.ArrayList;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 public class HashtagsSearchAdapter extends UniversalAdapter {
 
     private final int currentAccount;
@@ -58,6 +60,7 @@ public class HashtagsSearchAdapter extends UniversalAdapter {
     private String lastQuery;
     private String hashtagQuery;
     private int lastRate;
+    private final HiddenUsers.SearchCursor searchCursor = new HiddenUsers.SearchCursor();
     private Runnable searchRunnable;
 
     public void setInitialData(String hashtag, ArrayList<MessageObject> messages, int messagesLastRate, int totalCount) {
@@ -65,8 +68,10 @@ public class HashtagsSearchAdapter extends UniversalAdapter {
         cancel();
         this.messages.clear();
         this.messages.addAll(messages);
+        searchCursor.reset();
+        searchCursor.filterPage(this.messages, true);
         this.totalCount = totalCount;
-        endReached = totalCount > messages.size();
+        endReached = this.messages.size() >= searchCursor.visibleTotal(totalCount, this.messages.size());
         this.lastRate = messagesLastRate;
         hashtagQuery = hashtag;
         update(true);
@@ -79,6 +84,7 @@ public class HashtagsSearchAdapter extends UniversalAdapter {
         final String hashtag = getHashtag(query, cashtag);
         if (!TextUtils.equals(this.hashtagQuery, hashtag)) {
             messages.clear();
+            searchCursor.reset();
             endReached = false;
             totalCount = 0;
             cancel();
@@ -105,10 +111,9 @@ public class HashtagsSearchAdapter extends UniversalAdapter {
             req.flags |= 1;
             req.hashtag = this.hashtagQuery = hashtag;
             req.limit = 10;
-            if (!messages.isEmpty()) {
-                MessageObject lastMessage = messages.get(messages.size() - 1);
+            if (searchCursor.peerId() != 0) {
                 req.offset_rate = lastRate;
-                req.offset_peer = MessagesController.getInstance(currentAccount).getInputPeer(lastMessage.messageOwner.peer_id);
+                req.offset_peer = MessagesController.getInstance(currentAccount).getInputPeer(searchCursor.peerId());
             } else {
                 req.offset_peer = new TLRPC.TL_inputPeerEmpty();
             }
@@ -128,14 +133,18 @@ public class HashtagsSearchAdapter extends UniversalAdapter {
                     lastRate = msgs.next_rate;
                     MessagesController.getInstance(currentAccount).putUsers(msgs.users, false);
                     MessagesController.getInstance(currentAccount).putChats(msgs.chats, false);
+                    ArrayList<MessageObject> page = new ArrayList<>(msgs.messages.size());
                     for (int i = 0; i < msgs.messages.size(); ++i) {
                         final TLRPC.Message msg = msgs.messages.get(i);
                         final MessageObject messageObject = new MessageObject(currentAccount, msg, false, true);
                         messageObject.setQuery(finalQuery);
-                        messages.add(messageObject);
+                        page.add(messageObject);
                     }
-                    endReached = messages.size() >= totalCount;
-                    checkBottom();
+                    boolean advanced = searchCursor.filterPage(page, true);
+                    messages.addAll(page);
+                    endReached = !advanced || messages.size() >= searchCursor.visibleTotal(totalCount, messages.size());
+                    if (page.isEmpty() && !endReached) search(lastQuery);
+                    else checkBottom();
                 } else {
                     endReached = true;
                     totalCount = messages.size();

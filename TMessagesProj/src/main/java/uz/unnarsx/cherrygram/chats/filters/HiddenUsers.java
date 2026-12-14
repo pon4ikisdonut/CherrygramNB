@@ -61,6 +61,48 @@ public final class HiddenUsers {
         return result == null ? source : result;
     }
 
+    /** Telegram paginates by the last received peer and message, including hidden rows. */
+    public static final class SearchCursor {
+        private int messageId;
+        private long peerId;
+        private int hidden;
+
+        public void reset() {
+            messageId = hidden = 0;
+            peerId = 0;
+        }
+
+        public int messageId() { return messageId; }
+        public long peerId() { return peerId; }
+
+        public int visibleTotal(int serverTotal, int visible) {
+            return Math.max(visible, serverTotal - hidden);
+        }
+
+        /** Takes ownership of a single results page. Returns false at the end or on a repeated cursor. */
+        public boolean filterPage(ArrayList<MessageObject> page, boolean canMaskPreview) {
+            if (page.isEmpty()) return false;
+            MessageObject last = page.get(page.size() - 1);
+            int nextMessage = last.getId();
+            long nextPeer = last.getDialogId();
+            if (messageId == nextMessage && peerId == nextPeer) {
+                page.clear();
+                return false;
+            }
+            messageId = nextMessage;
+            peerId = nextPeer;
+            if (enabled()) {
+                int count = page.size();
+                page.removeIf(message -> {
+                    int mode = messageMode(message);
+                    return mode == HIDDEN || mode == SPOILER && !canMaskPreview;
+                });
+                hidden += count - page.size();
+            }
+            return true;
+        }
+    }
+
     public static long userId(Object object) {
         if (object instanceof TLRPC.User) return ((TLRPC.User) object).id;
         if (object instanceof TLRPC.EncryptedChat) return ((TLRPC.EncryptedChat) object).user_id;

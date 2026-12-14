@@ -9295,6 +9295,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                     if (reqId != 0) {
                         if (currentReqId == lastReqId) {
                             int oldItemCounts = getItemCount();
+                            if (HiddenUsers.enabled()) messageObjects.removeIf(item -> HiddenUsers.messageMode(item) != HiddenUsers.VISIBLE);
                             globalSearch = messageObjects;
                             searchesInProgress--;
                             int count = getItemCount();
@@ -9436,6 +9437,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 }
                 searchesInProgress--;
                 int oldItemCount = getItemCount();
+                if (HiddenUsers.enabled()) documents.removeIf(item -> HiddenUsers.messageMode(item) != HiddenUsers.VISIBLE);
                 searchResult = documents;
                 int count = getItemCount();
                 if (searchesInProgress == 0 || count != 0) {
@@ -11211,7 +11213,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                                 continue;
                             }
                             TLRPC.User user = profileActivity.getMessagesController().getUser(userId);
-                            if (user.id == profileActivity.getUserConfig().getClientUserId()) {
+                            if (user == null || HiddenUsers.excluded(user) || user.id == profileActivity.getUserConfig().getClientUserId()) {
                                 continue;
                             }
 
