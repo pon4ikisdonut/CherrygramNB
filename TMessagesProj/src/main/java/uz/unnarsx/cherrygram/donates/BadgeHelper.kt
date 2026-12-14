@@ -1,10 +1,13 @@
 /**
  * This is the source code of Cherrygram for Android.
- * It is licensed under GNU GPL v. 2 or later.
- * You should have received a copy of the license in this archive (see LICENSE).
- * Please, be respectful and credit the original author if you use this code.
+ *
+ * We do not and cannot prevent the use of our code,
+ * but be respectful and credit the original author.
  *
  * Copyright github.com/arsLan4k1390, 2022-2026.
+ *
+ * Licensed under the GNU GPL v. 3 or later, with the additional terms
+ * in ADDITIONAL_TERMS.md at the root of the repository.
  */
 
 package uz.unnarsx.cherrygram.donates
@@ -16,6 +19,8 @@ import org.telegram.tgnet.TLRPC
 import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.Components.AnimatedEmojiDrawable
 import uz.unnarsx.cherrygram.core.CherrygramLogger
+import uz.unnarsx.cherrygram.core.ClientBadges
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers
 import uz.unnarsx.cherrygram.misc.Constants
 
 enum class BadgeHelper {
@@ -125,7 +130,7 @@ enum class BadgeHelper {
 
         @JvmStatic
         fun getCherrygramStatusId(user: TLRPC.User?): Long {
-            if (user == null) return 0L
+            if (user == null || HiddenUsers.mode(user.id) != HiddenUsers.VISIBLE || ClientBadges.color(user.id) != 0) return 0L
             return when {
                 user.id == Constants.Cherrygram_Owner -> Constants.CHERRY_EMOJI_ID_VERIFIED_BRA
                 DonatesManager.didUserDonate(user.id) -> Constants.CHERRY_EMOJI_ID_VERIFIED

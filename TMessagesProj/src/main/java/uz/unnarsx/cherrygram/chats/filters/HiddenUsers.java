@@ -10,6 +10,7 @@ import org.telegram.tgnet.TLRPC;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.ToLongFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -25,14 +26,12 @@ public final class HiddenUsers {
     private HiddenUsers() {}
 
     public static boolean enabled() {
-        return CherrygramNBConfig.INSTANCE.getCompletelyHideUsersEnabled()
-                || CherrygramNBConfig.INSTANCE.getHideUsersByIdSpoilerEnabled();
+        return CherrygramNBConfig.hasHiddenUsers();
     }
 
     public static int mode(long userId) {
         if (userId <= 0) return VISIBLE;
-        if (CherrygramNBConfig.isUserCompletelyHidden(userId)) return HIDDEN;
-        return CherrygramNBConfig.isUserSpoilerHidden(userId) ? SPOILER : VISIBLE;
+        return CherrygramNBConfig.userHidingMode(userId);
     }
 
     public static int dialogMode(int account, long id) {
@@ -42,6 +41,66 @@ public final class HiddenUsers {
             return chat == null ? VISIBLE : mode(chat.user_id);
         }
         return mode(id);
+    }
+
+    /** Return the existing list for read-only use unless a row actually needs hiding. */
+    public static <T> ArrayList<T> visiblePeers(int account, ArrayList<T> source, ToLongFunction<T> dialogId) {
+        if (source == null || !CherrygramNBConfig.hasCompletelyHiddenUsers()) return source;
+        ArrayList<T> result = null;
+        for (int i = 0, count = source.size(); i < count; i++) {
+            T peer = source.get(i);
+            if (peer == null || dialogMode(account, dialogId.applyAsLong(peer)) == HIDDEN) {
+                if (result == null) {
+                    result = new ArrayList<>(count - 1);
+                    for (int j = 0; j < i; j++) result.add(source.get(j));
+                }
+            } else if (result != null) {
+                result.add(peer);
+            }
+        }
+        return result == null ? source : result;
+    }
+
+    /** Telegram paginates by the last received peer and message, including hidden rows. */
+    public static final class SearchCursor {
+        private int messageId;
+        private long peerId;
+        private int hidden;
+
+        public void reset() {
+            messageId = hidden = 0;
+            peerId = 0;
+        }
+
+        public int messageId() { return messageId; }
+        public long peerId() { return peerId; }
+
+        public int visibleTotal(int serverTotal, int visible) {
+            return Math.max(visible, serverTotal - hidden);
+        }
+
+        /** Takes ownership of a single results page. Returns false at the end or on a repeated cursor. */
+        public boolean filterPage(ArrayList<MessageObject> page, boolean canMaskPreview) {
+            if (page.isEmpty()) return false;
+            MessageObject last = page.get(page.size() - 1);
+            int nextMessage = last.getId();
+            long nextPeer = last.getDialogId();
+            if (messageId == nextMessage && peerId == nextPeer) {
+                page.clear();
+                return false;
+            }
+            messageId = nextMessage;
+            peerId = nextPeer;
+            if (enabled()) {
+                int count = page.size();
+                page.removeIf(message -> {
+                    int mode = messageMode(message);
+                    return mode == HIDDEN || mode == SPOILER && !canMaskPreview;
+                });
+                hidden += count - page.size();
+            }
+            return true;
+        }
     }
 
     public static long userId(Object object) {
@@ -162,11 +221,19 @@ public final class HiddenUsers {
 
     public static int messageMode(MessageObject object) {
         if (object == null || object.messageOwner == null || !enabled()) return VISIBLE;
-        TLRPC.Message msg = object.messageOwner;
-        int account = object.currentAccount;
+        return messageMode(object.currentAccount, object.messageOwner,
+                object.replyMessageObject == null ? object.messageOwner.replyMessage : object.replyMessageObject.messageOwner);
+    }
+
+    /** Search pages are filtered before Telegram creates their MessageObjects. */
+    public static int messageMode(int account, TLRPC.Message msg, TLRPC.Message reply) {
+        if (msg == null || !enabled()) return VISIBLE;
         int result = authorMode(account, msg);
-        if (object.replyMessageObject != null && object.replyMessageObject.messageOwner != null) {
-            result = Math.max(result, authorMode(account, object.replyMessageObject.messageOwner));
+        if (result == HIDDEN) return HIDDEN;
+        if (reply != null) {
+            result = Math.max(result, authorMode(account, reply));
+            if (result == HIDDEN) return HIDDEN;
+            result = Math.max(result, mentions(account, reply.entities, reply.message));
         }
         if (msg.reply_to != null) {
             result = Math.max(result, mode(peerId(msg.reply_to.reply_to_peer_id)));
@@ -175,5 +242,19 @@ public final class HiddenUsers {
             result = Math.max(result, mentions(account, msg.reply_to.quote_entities, msg.reply_to.quote_text));
         }
         return Math.max(result, mentions(account, msg.entities, msg.message));
+    }
+
+    /** One album shares a caption, a reply and one background across multiple rows. */
+    public static int messageMode(MessageObject object, MessageObject.GroupedMessages album) {
+        int result = messageMode(object);
+        if (result == HIDDEN || album == null || !enabled()) return result;
+        for (int i = 0; i < album.messages.size(); i++) {
+            MessageObject part = album.messages.get(i);
+            if (part != object) {
+                result = Math.max(result, messageMode(part));
+                if (result == HIDDEN) break;
+            }
+        }
+        return result;
     }
 }

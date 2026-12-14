@@ -1,9 +1,7 @@
 package uz.unnarsx.cherrygram.camera.roundvideo;
 
-import android.graphics.SurfaceTexture;
 import android.util.Range;
 
-import org.telegram.ui.Components.InstantCameraView;
 import org.telegram.ui.Components.InstantCameraView2;
 
 import uz.unnarsx.cherrygram.camera.CameraXController;
@@ -25,42 +23,17 @@ public class VideoMessagesHelper {
         return isCamera60Fps() ? new Range<>(60, 60) : new Range<>(30, 30);
     }
 
-    public void createSingleCameraX(InstantCameraView instantCameraView, final SurfaceTexture surfaceTexture) {
-    }
-
-    public void createDualCameraX(InstantCameraView instantCameraView, final SurfaceTexture[] surfaceTextures) {
-    }
-
-    public void switchCameraX(InstantCameraView instantCameraView) {
-    }
-
-    public void destroyCameraX(InstantCameraView instantCameraView) {
-    }
-
     public void prepareCameraSwitch(InstantCameraView2 instantCameraView) {
     }
 
     public void setZoom(float zoom) {
     }
 
-    public boolean createFlashConfigurator(InstantCameraView instantCameraView) {
-        return false;
-    }
-
     public boolean createFlashConfigurator(InstantCameraView2 instantCameraView) {
         return false;
     }
 
-    public void checkFlash(InstantCameraView instantCameraView) {
-    }
-
     public void checkFlash(InstantCameraView2 instantCameraView) {
-    }
-
-    public void updateCameraXFlash(InstantCameraView instantCameraView) {
-    }
-
-    public void showExposureControls(InstantCameraView instantCameraView, boolean show) {
     }
 
     public void showExposureControls(InstantCameraView2 instantCameraView, boolean show) {

@@ -293,6 +293,7 @@ public class SearchAdapterHelper {
                     if (!hasFullMatch) {
                         hasFullMatch = user.phone.length() == phone.length();
                     }
+                    if (HiddenUsers.excluded(user)) continue;
                     phonesSearch.add(user);
                     phoneSearchMap.put(user.id, user);
                 }

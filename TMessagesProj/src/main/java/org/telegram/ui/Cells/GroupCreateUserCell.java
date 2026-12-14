@@ -35,6 +35,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import org.telegram.messenger.AndroidUtilities;
+import uz.unnarsx.cherrygram.core.ClientBadges;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.Emoji;
@@ -451,7 +452,7 @@ public class GroupCreateUserCell extends FrameLayout implements Theme.Colorable 
                     photo = currentUser.photo.photo_small;
                 }
                 if (mask != 0) {
-                    boolean continueUpdate = false;
+                    boolean continueUpdate = (mask & MessagesController.UPDATE_MASK_CLIENT_BADGES) != 0;
                     if ((mask & MessagesController.UPDATE_MASK_AVATAR) != 0) {
                         if (lastAvatar != null && photo == null || lastAvatar == null && photo != null || lastAvatar != null && photo != null && (lastAvatar.volume_id != photo.volume_id || lastAvatar.local_id != photo.local_id)) {
                             continueUpdate = true;
@@ -481,10 +482,10 @@ public class GroupCreateUserCell extends FrameLayout implements Theme.Colorable 
 
                 if (currentName != null) {
                     lastName = null;
-                    nameTextView.setText(currentName, true);
+                    nameTextView.setText(ClientBadges.name(currentName, currentUser.id), true);
                 } else {
                     lastName = newName == null ? UserObject.getUserName(currentUser) : newName;
-                    nameTextView.setText(lastName);
+                    nameTextView.setText(ClientBadges.name(lastName, currentUser.id));
                 }
 
                 if (currentStatus == null) {
@@ -513,7 +514,7 @@ public class GroupCreateUserCell extends FrameLayout implements Theme.Colorable 
                     photo = currentChat.photo.photo_small;
                 }
                 if (mask != 0) {
-                    boolean continueUpdate = false;
+                    boolean continueUpdate = (mask & MessagesController.UPDATE_MASK_CLIENT_BADGES) != 0;
                     if ((mask & MessagesController.UPDATE_MASK_AVATAR) != 0) {
                         if (lastAvatar != null && photo == null || lastAvatar == null && photo != null || lastAvatar != null && photo != null && (lastAvatar.volume_id != photo.volume_id || lastAvatar.local_id != photo.local_id)) {
                             continueUpdate = true;
@@ -534,10 +535,10 @@ public class GroupCreateUserCell extends FrameLayout implements Theme.Colorable 
 
                 if (currentName != null) {
                     lastName = null;
-                    nameTextView.setText(currentName, true);
+                    nameTextView.setText(ClientBadges.name(currentName, ClientBadges.peerId(null, currentChat)), true);
                 } else {
                     lastName = newName == null ? currentChat.title : newName;
-                    nameTextView.setText(lastName);
+                    nameTextView.setText(ClientBadges.name(lastName, ClientBadges.peerId(null, currentChat)));
                 }
 
                 if (currentStatus == null) {

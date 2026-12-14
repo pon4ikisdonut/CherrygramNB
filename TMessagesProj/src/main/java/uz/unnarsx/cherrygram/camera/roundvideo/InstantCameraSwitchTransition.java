@@ -16,7 +16,6 @@ import android.os.SystemClock;
 
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
-import org.telegram.ui.Components.InstantCameraVideoEncoderOverlayHelper;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;

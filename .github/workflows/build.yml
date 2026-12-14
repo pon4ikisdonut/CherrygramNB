@@ -49,26 +49,11 @@ jobs:
 
     steps:
       - name: Checkout repository & submodules
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
           fetch-depth: 25
-
-      - name: Create CI secrets file
-        env:
-          CHERRYGRAM_KEY_PASSWORD: ${{ secrets.CHERRYGRAM_KEY_PASSWORD }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          TG_APP_ID: ${{ secrets.TG_APP_ID }}
-          TG_APP_HASH: ${{ secrets.TG_APP_HASH }}
-        run: |
-          touch secrets_for_ci.env
-          [ -n "$CHERRYGRAM_KEY_PASSWORD" ] && echo "CHERRYGRAM_KEY_PASSWORD=$CHERRYGRAM_KEY_PASSWORD" >> secrets_for_ci.env
-          [ -n "$TELEGRAM_BOT_TOKEN" ] && echo "TELEGRAM_BOT_TOKEN=$TELEGRAM_BOT_TOKEN" >> secrets_for_ci.env
-          [ -n "$TELEGRAM_CHAT_ID" ] && echo "TELEGRAM_CHAT_ID=$TELEGRAM_CHAT_ID" >> secrets_for_ci.env
-          [ -n "$TG_APP_ID" ] && echo "TG_APP_ID=$TG_APP_ID" >> secrets_for_ci.env
-          [ -n "$TG_APP_HASH" ] && echo "TG_APP_HASH=$TG_APP_HASH" >> secrets_for_ci.env
-          echo "[+] CI secrets file initialized."
+          persist-credentials: false
 
       - name: Free runner disk space
         run: |
@@ -82,7 +67,7 @@ jobs:
           df -h
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: 'temurin'
           java-version: '17'
@@ -107,7 +92,8 @@ jobs:
           if [ -z "$KEY_PASS" ]; then
             KEY_PASS="android"
           fi
-          echo "CHERRYGRAM_KEY_PASSWORD=$KEY_PASS" >> $GITHUB_ENV
+          echo "::add-mask::$KEY_PASS"
+          echo "CHERRYGRAM_KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
 
           KEY_ALIAS="cherrygramNB"
           KEYSTORE_VALID=false
@@ -145,16 +131,20 @@ jobs:
       - name: Generate Proguard Dictionaries
         run: |
           chmod +x ./gradlew
-          ./gradlew :TMessagesProj_AppStandalone:generateProguardDictAfatStandalone --console=plain
+          ./gradlew :TMessagesProj_AppStandalone:generateProguardDict --console=plain
+
+      - name: Test local visibility and badge lists
+        if: github.event_name == 'pull_request'
+        run: |
+          # AGP 9 creates tests only for debug by default. Share release classes with the APK build.
+          ./gradlew :TMessagesProj:testReleaseUnitTest --tests 'uz.unnarsx.cherrygram.core.*' \
+            -Pandroid.onlyEnableUnitTestForTheTestedBuildType=false -PIS_BETA=true --console=plain
 
       - name: Build CherrygramNB APK
         env:
-          CHERRYGRAM_KEY_PASSWORD: ${{ secrets.CHERRYGRAM_KEY_PASSWORD }}
           INPUT_BUILD_TYPE: ${{ inputs.build_type }}
           INPUT_TARGET_ABI: ${{ inputs.target_abi }}
         run: |
-          export CHERRYGRAM_KEY_PASSWORD="${CHERRYGRAM_KEY_PASSWORD:-android}"
-          
           BUILD_TYPE="${INPUT_BUILD_TYPE}"
           if [ -z "$BUILD_TYPE" ]; then
             if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
@@ -178,13 +168,40 @@ jobs:
             ./gradlew :TMessagesProj_App:assembleAfatRelease $ABI_PARAM --console=plain
           fi
 
+      - name: Verify APK signature and native libraries
+        env:
+          TARGET_ABI: ${{ inputs.target_abi || 'all' }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(TMessagesProj_App/build/outputs/apk/afat/release/*.apk)
+          if (( ${#apks[@]} != 1 )); then
+            echo "::error::Expected one afat APK, found ${#apks[@]}"
+            exit 1
+          fi
+          apk="${apks[0]}"
+          "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose "$apk"
+          abis=(arm64-v8a armeabi-v7a x86 x86_64)
+          if [[ "$TARGET_ABI" != all ]]; then abis=("$TARGET_ABI"); fi
+          entries=$(unzip -Z1 "$apk")
+          for abi in "${abis[@]}"; do
+            for lib in libtmessages.49.so libtwidget.so; do
+              if ! grep -Fxq "lib/$abi/$lib" <<< "$entries"; then
+                echo "::error::Missing lib/$abi/$lib in $apk"
+                exit 1
+              fi
+            done
+            echo "Verified native libraries for $abi"
+          done
+
       - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: CherrygramNB-APKs
           path: |
             TMessagesProj_App/build/outputs/apk/afat/release/*.apk
           if-no-files-found: error
+          compression-level: 0 # APKs are already compressed.
 
       - name: Publish to Telegram Channel
         if: ${{ github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.publish_telegram == true) }}
@@ -193,7 +210,6 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TG_APP_ID: ${{ secrets.TG_APP_ID }}
           TG_APP_HASH: ${{ secrets.TG_APP_HASH }}
-          CHERRYGRAM_KEY_PASSWORD: ${{ secrets.CHERRYGRAM_KEY_PASSWORD }}
           INPUT_BUILD_TYPE: ${{ inputs.build_type }}
           GITHUB_BEFORE_SHA: ${{ github.event.before }}
         run: |

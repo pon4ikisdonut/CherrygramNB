@@ -101,45 +101,49 @@ object CherrygramNBConfig {
     var completelyHideUsersEnabled by sharedPreferences.boolean("nb_completely_hide_users_enabled", false)
     var completelyHideUsersList by sharedPreferences.string("nb_completely_hide_users_list", "")
 
-    private class IdList {
-        @Volatile private var snapshot = Pair("", emptySet<Long>())
+    private fun readHidingRules() = HiddenUserRules(
+        if (hideUsersByIdSpoilerEnabled) hideUsersByIdSpoilerList else "",
+        if (completelyHideUsersEnabled) completelyHideUsersList else ""
+    )
 
-        fun contains(raw: String, id: Long): Boolean {
-            val current = snapshot
-            if (current.first == raw) return id in current.second
-            val ids = raw.split(idSeparators).mapNotNull { it.toLongOrNull() }
-                .filter { it > 0L }.toSet()
-            snapshot = raw to ids
-            return id in ids
+    // Preference access takes a lock. Chat drawing and peer lookups only read this snapshot.
+    @Volatile private var hidingRules = readHidingRules()
+    private val hidingListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || key.startsWith("nb_hide_users_by_id_") || key.startsWith("nb_completely_hide_users_")) {
+            hidingRules = readHidingRules()
         }
     }
 
-    private val idSeparators = Regex("[,;\\s]+")
-    private val partialIds = IdList()
-    private val fullIds = IdList()
+    init {
+        sharedPreferences.registerOnSharedPreferenceChangeListener(hidingListener)
+    }
 
     @JvmStatic
-    fun isUserSpoilerHidden(userId: Long) =
-        userId > 0 && hideUsersByIdSpoilerEnabled && partialIds.contains(hideUsersByIdSpoilerList, userId)
+    fun hidingRulesToken(): Any = hidingRules
 
     @JvmStatic
-    fun isUserCompletelyHidden(userId: Long) =
-        userId > 0 && completelyHideUsersEnabled && fullIds.contains(completelyHideUsersList, userId)
+    fun hasHiddenUsers(): Boolean = hidingRules.hasAny
+
+    @JvmStatic
+    fun hasCompletelyHiddenUsers(): Boolean = hidingRules.hasFull
+
+    @JvmStatic
+    fun userHidingMode(userId: Long): Int = hidingRules.mode(userId)
+
+    @JvmStatic
+    fun isUserSpoilerHidden(userId: Long) = userHidingMode(userId) == HiddenUsers.SPOILER
+
+    @JvmStatic
+    fun isUserCompletelyHidden(userId: Long) = userHidingMode(userId) == HiddenUsers.HIDDEN
 
     @JvmStatic
     fun setUserHidingMode(userId: Long, mode: Int) {
         if (userId <= 0 || mode !in HiddenUsers.VISIBLE..HiddenUsers.HIDDEN) return
-        fun updated(raw: String, include: Boolean): String {
-            val ids = raw.split(idSeparators).mapNotNull { it.toLongOrNull() }.toMutableSet()
-            ids.remove(userId)
-            if (include) ids.add(userId)
-            return ids.joinToString(", ")
-        }
         val partial = mode == HiddenUsers.SPOILER
         val full = mode == HiddenUsers.HIDDEN
         sharedPreferences.edit()
-            .putString("nb_hide_users_by_id_spoiler_list", updated(hideUsersByIdSpoilerList, partial))
-            .putString("nb_completely_hide_users_list", updated(completelyHideUsersList, full))
+            .putString("nb_hide_users_by_id_spoiler_list", HiddenUserRules.updated(hideUsersByIdSpoilerList, userId, partial))
+            .putString("nb_completely_hide_users_list", HiddenUserRules.updated(completelyHideUsersList, userId, full))
             .apply {
                 if (partial) putBoolean("nb_hide_users_by_id_spoiler_enabled", true)
                 if (full) putBoolean("nb_completely_hide_users_enabled", true)

@@ -1,18 +1,19 @@
 /**
  * This is the source code of Cherrygram for Android.
- * It is licensed under GNU GPL v. 2 or later.
- * You should have received a copy of the license in this archive (see LICENSE).
- * Please, be respectful and credit the original author if you use this code.
+ *
+ * We do not and cannot prevent the use of our code,
+ * but be respectful and credit the original author.
  *
  * Copyright github.com/arsLan4k1390, 2022-2026.
+ *
+ * Licensed under the GNU GPL v. 3 or later, with the additional terms
+ * in ADDITIONAL_TERMS.md at the root of the repository.
  */
 
 package uz.unnarsx.cherrygram.preferences;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
-
-import static uz.unnarsx.cherrygram.preferences.helpers.SettingsHelper.applyNewSpan;
 
 import android.content.Context;
 import android.text.Editable;
@@ -21,7 +22,6 @@ import android.text.TextWatcher;
 import android.view.View;
 
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.BotWebViewVibrationEffect;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.R;
 import org.telegram.tgnet.TLRPC;
@@ -42,7 +42,6 @@ import uz.unnarsx.cherrygram.core.CherrygramLogger;
 import uz.unnarsx.cherrygram.core.configs.CherrygramMessagesConfig;
 import uz.unnarsx.cherrygram.core.firebase.FirebaseAnalyticsHelper;
 import uz.unnarsx.cherrygram.core.helpers.DeeplinkHelper;
-import uz.unnarsx.cherrygram.donates.DonatesManager;
 import uz.unnarsx.cherrygram.preferences.helpers.SettingsHelper;
 
 public class MessageFiltersPreferencesEntry extends BaseCGPreferencesEntry {
@@ -121,18 +120,16 @@ public class MessageFiltersPreferencesEntry extends BaseCGPreferencesEntry {
 
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
-        boolean requireDonate = false;
 
         items.add(UItem.asHeader(getString(R.string.General)));
-        items.add(SettingsHelper.asSwitchCG(enableFilterRow, SettingsHelper.applyProSpan(getString(R.string.CP_Message_Filtering_Filter), getResourceProvider()), getString(R.string.CP_Message_Filtering_Filter_Desc))
+        items.add(SettingsHelper.asSwitchCG(enableFilterRow, getString(R.string.CP_Message_Filtering_Filter), getString(R.string.CP_Message_Filtering_Filter_Desc))
                 .setChecked(CherrygramMessagesConfig.INSTANCE.getEnableMsgFilters())
-                .setLocked(requireDonate)
                 .slug("enableMessageFilter")
         );
         outlineEditText = new OutlineEditText(getContext(), getResourceProvider());
         outlineEditText.setPadding(dp(16), dp(12), dp(16), dp(12));
         outlineEditText.setEnabled(CherrygramMessagesConfig.INSTANCE.getEnableMsgFilters(), null);
-        outlineEditText.getEditText().setEnabled(CherrygramMessagesConfig.INSTANCE.getEnableMsgFilters() && !requireDonate);
+        outlineEditText.getEditText().setEnabled(CherrygramMessagesConfig.INSTANCE.getEnableMsgFilters());
         outlineEditText.getEditText().addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
@@ -169,7 +166,7 @@ public class MessageFiltersPreferencesEntry extends BaseCGPreferencesEntry {
                 SettingsHelper.asExpandableSwitch(
                         exclusionsSettingsRow,
                         R.drawable.msg_photo_settings_solar,
-                        applyNewSpan(getString(R.string.CP_Message_Filtering_Exclusions)),
+                        getString(R.string.CP_Message_Filtering_Exclusions),
                         " "
                 )
                 .setCollapsed(!expandedExclusionsSettings)
@@ -235,16 +232,9 @@ public class MessageFiltersPreferencesEntry extends BaseCGPreferencesEntry {
 
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
-        boolean requireDonate = false;
 
         var holder = listView.findViewHolderForAdapterPosition(position);
         if (holder == null || !listView.adapter.isEnabled(holder)) {
-            return;
-        }
-        if (requireDonate) {
-            AndroidUtilities.shakeViewSpring(view);
-            BotWebViewVibrationEffect.APP_ERROR.vibrate();
-            showDonateBulletin();
             return;
         }
 

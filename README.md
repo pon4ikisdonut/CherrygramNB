@@ -17,7 +17,7 @@
 
 ## 📖 About
 
-**CherrygramNB** is an advanced third-party fork of Cherrygram for Android, built on top of the latest **Telegram v12.10.6** (source codebase) and Cherrygram v11.3.0.
+**CherrygramNB** is an independent Android client based on [Cherrygram 11.7.0](https://github.com/arsLan4k1390/Cherrygram) and **Telegram 13.4.6**.
 
 CherrygramNB is completely decoupled from Google Play Store restrictions, removes all invasive monetization bloat, includes native developer tools, and bypasses artificial restrictions.
 
@@ -48,16 +48,19 @@ CherrygramNB is completely decoupled from Google Play Store restrictions, remove
 * **Copy Protection Bypass (No-Quote):** Copy text, save media, and forward messages even in channels and groups where copy protection (`noforwards`) is enforced.
 * **Screenshot & Screen Recording Freedom:** Neutralizes `FLAG_SECURE` window locks.
 * **Local Voice-to-Text:** Free voice message transcription using Android's on-device speech recognizer without requiring Telegram Premium.
-* **Anti-Delete Messages:** Local caching marks deleted messages with an `[Удалено]` indicator rather than disappearing from your chat.
+* **Anti-Delete Messages** keeps a translucent copy of deleted messages, with a deletion indicator.
+* **Local hiding** lets you cover messages, media, quotes and profiles with a spoiler, or hide a user completely on this device.
 
 ### 5. 🔒 Privacy & Security
 * **Streamer Mode:** One-tap toggle that blurs/masks your phone number, username, and avatar in the drawer and settings for safe streaming and screenshot sharing.
 * **Hidden Chats:** Hide sensitive dialogues with PIN/passcode access.
 * **Fake Device Profile:** Spoof device model and client metadata in active sessions.
-* **Session Location & IP Spoofing:** Spoof country, region, and IP address for active sessions in Settings > Devices to prevent leaking your real location.
 * **Anti-Tamper Protection:** Neutralized upstream anti-tamper crashes, remote kick triggers, and forced session wipes.
 
 ### 6. 🎨 Interface & Ergonomics
+* **Message preview** with a scrollable iOS-style action menu and reactions on compatible phones.
+* **Profile music** shows the cover, track, artist, duration and playback controls above the personal channel.
+* **Community badges** are separate from Telegram verification. A purple client logo marks [developers](https://femboy.pp.ua/adm.txt) and a pink logo marks [supporters](https://femboy.pp.ua/prem.txt). The client caches both public lists locally. Developer status takes priority if an ID occurs in both.
 * **Enhanced Tabs & Navigation:** Toggleable bottom navigation bar (Main Tabs) and bottom folder tabs with proper z-ordering, smooth gestures, and optional "Always show folder tabs" mode.
 * **Dynamic Material You:** System wallpaper accent color harmony across icons, buttons, and switches.
 * **Custom Typography:** Full support for loading external `.ttf` and `.otf` fonts.
@@ -124,7 +127,7 @@ CherrygramNB includes an automated publisher (`scripts/bot_publisher.py`):
 CherrygramNB features fully automated builds on GitHub Actions (`.github/workflows/build.yml`):
 * **Automatic Triggers:** Builds on push to `main`, release tags (`v*`), and PRs.
 * **Manual Dispatch:** Supports triggering builds from GitHub Actions UI with custom options (`release` / `beta`, target ABI, and Telegram publishing toggle).
-* **Artifact Upload:** Built APKs are automatically uploaded to workflow artifacts (`actions/upload-artifact@v4`).
+* **Artifact Upload:** Built APKs are automatically uploaded to workflow artifacts. Pull requests also run unit tests for the hiding rules and badge lists before building the APK.
 * **Optional Secrets:**
   * `KEYSTORE_BASE64`: Base64-encoded release keystore (`cherrygramnb.jks`). If not set, a CI test keystore is generated automatically.
   * `CHERRYGRAM_KEY_PASSWORD`: Keystore and key password.
@@ -134,10 +137,12 @@ CherrygramNB features fully automated builds on GitHub Actions (`.github/workflo
 
 ---
 
-## 📄 License & Credits
-Licensed under the **GNU General Public License v2.0 or later**.
+## License and credits
 
-Special thanks to:
-* Original Telegram Android Team ([DrKLO/Telegram](https://github.com/DrKLO/Telegram))
-* Cherrygram upstream author ([arsLan4k1390](https://github.com/arsLan4k1390))
-* [Catogram](https://github.com/Catogram/Catogram) & [Nekogram](https://gitlab.com/Nekogram/Nekogram)
+Cherrygram is licensed under the [GNU General Public License v3.0 or later](LICENSE), with [additional terms](ADDITIONAL_TERMS.md) about attribution and the use of the Cherrygram name, logos and app icons. Third-party components retain their own licenses.
+
+* [Telegram for Android](https://github.com/DrKLO/Telegram)
+* [Cherrygram by arsLan4k1390](https://github.com/arsLan4k1390/Cherrygram)
+* [Catogram](https://github.com/Catogram/Catogram) and [Nekogram](https://gitlab.com/Nekogram/Nekogram)
+* [exteraGram](https://github.com/exteraSquad/exteraGram) and [OwlGram](https://github.com/OwlGramDev/OwlGram)
+* [Telegraher](https://github.com/nikitasius/Telegraher) and [Telegram Monet](https://github.com/c3r5b8/Telegram-Monet)

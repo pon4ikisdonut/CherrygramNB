@@ -6,9 +6,13 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
 
+import androidx.core.content.pm.ShortcutManagerCompat;
+
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.UserConfig;
 import org.telegram.ui.ActionBar.Theme;
 
 import uz.unnarsx.cherrygram.core.configs.CherrygramAppearanceConfig;
@@ -38,12 +42,17 @@ public class LauncherIconController {
                     PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
         }
         applySplashTheme(LaunchActivity.instance, icon);
+
+        ShortcutManagerCompat.removeAllDynamicShortcuts(ctx);
+        MediaDataController.getInstance(UserConfig.selectedAccount).buildShortcuts();
     }
 
     public enum LauncherIcon {
         CHERRY("CG_Icon_Cherry", R.drawable.cgnb_background, R.drawable.cgnb_foreground, R.string.Default, R.style.Theme_CG_Splash_Cherry_Light, R.style.Theme_CG_Splash_Cherry_Night),
+        CHERRY_NY("CG_Icon_Cherry_NY", R.drawable.icon_background_default_ny, R.drawable.icon_foreground_cherry, R.string.AP_ChangeIcon_Cherry_Snowfall, R.style.Theme_CG_Splash_Cherry_NY_Light, R.style.Theme_CG_Splash_Cherry_NY_Night),
         DARK_CHERRY("CG_Icon_Dark", R.drawable.icon_background_dark, R.drawable.icon_foreground_cherry, R.string.AP_ChangeIcon_Dark, R.style.Theme_CG_Splash_Dark_Light, R.style.Theme_CG_Splash_Dark_Night),
         DARK_CHERRY_BRA("CG_Icon_Dark_Bra", R.drawable.icon_background_dark, R.drawable.icon_foreground_cherry_bra, R.string.AP_ChangeIcon_Bra, R.style.Theme_CG_Splash_Dark_Bra_Light, R.style.Theme_CG_Splash_Dark_Bra_Night),
+        DARK_NY("CG_Icon_Dark_NY", R.drawable.icon_background_dark_ny, R.drawable.icon_foreground_cherry_bra, R.string.AP_ChangeIcon_Cherry_Snowfall, R.style.Theme_CG_Splash_Dark_NY_Light, R.style.Theme_CG_Splash_Dark_NY_Night),
         WHITE_CHERRY("CG_Icon_White_Cherry", R.drawable.icon_background_white, R.drawable.icon_foreground_cherry_white, R.string.AP_ChangeIcon_White, 0, R.style.Theme_CG_Splash_White_Night),
         WHITE_CHERRY_BRA("CG_Icon_White_Cherry_Bra", R.drawable.icon_background_white, R.drawable.icon_foreground_cherry_white_bra, R.string.AP_ChangeIcon_Bra, 0, R.style.Theme_CG_Splash_White_Bra_Night),
         LAGUNA_CHERRY("CG_Icon_Laguna", R.drawable.icon_background_laguna, R.drawable.icon_foreground_cherry, R.string.AP_ChangeIcon_Laguna, R.style.Theme_CG_Splash_Laguna_Light, R.style.Theme_CG_Splash_Laguna_Night),
@@ -58,7 +67,6 @@ public class LauncherIconController {
         PALMS_CHERRY_BRA("CG_Icon_Palms_Bra", R.drawable.icon_background_palms, R.drawable.icon_foreground_cherry_bra, R.string.AP_ChangeIcon_Bra, R.style.Theme_CG_Splash_Palms_Bra_Light, R.style.Theme_CG_Splash_Palms_Bra_Night),
         TURBO_CHERRY("CG_Icon_Turbo", R.drawable.icon_5_background_sa, R.drawable.icon_foreground_cherry, R.string.AppIconTurbo, 0, 0),
         NOX_CHERRY("CG_Icon_Night", R.mipmap.icon_2_background_sa, R.drawable.icon_foreground_cherry, R.string.AppIconNox, R.style.Theme_CG_Splash_Nox_Cherry_Light, R.style.Theme_CG_Splash_Nox_Cherry_Night),
-        DARK_NY("CG_Icon_Dark_NY", R.drawable.icon_background_dark_ny, R.drawable.icon_foreground_cherry_bra, R.string.AP_ChangeIcon_Cherry_NY, R.style.Theme_CG_Splash_Dark_NY_Light, R.style.Theme_CG_Splash_Dark_NY_Night),
 
         PREMIUM("PremiumIcon", R.drawable.icon_3_background_sa, R.mipmap.icon_3_foreground, R.string.AppIconPremium, R.style.Theme_CG_Splash_Premium_Light, R.style.Theme_CG_Splash_Premium_Night, true),
         TURBO("TurboIcon", R.drawable.icon_5_background_sa, R.mipmap.icon_5_foreground, R.string.AppIconTurbo, R.style.Theme_CG_Splash_Turbo_Light, R.style.Theme_CG_Splash_Turbo_Night, true),

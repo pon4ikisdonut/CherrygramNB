@@ -1,3 +1,6 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import com.android.build.api.variant.FilterConfiguration
+
 import java.nio.file.Files
 import java.nio.file.Paths
 
@@ -5,7 +8,6 @@ apply plugin: 'com.android.application'
 apply plugin: 'org.telegram.build-app-plugin'
 
 apply plugin: 'com.google.firebase.crashlytics'
-apply plugin: 'kotlin-android'
 
 /*repositories {
     mavenCentral()
@@ -32,29 +34,24 @@ dependencies {
     implementation files('../TMessagesProj/libs/libgsaverification-client.aar')
 }
 
-android {
-    kotlinOptions {
-        jvmTarget = '17'
+kotlin {
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_17
     }
+}
 
-    compileSdkVersion 36
+def requestedAbi = (project.findProperty("TARGET_ABI") ?: project.findProperty("targetAbi") ?: project.findProperty("abi"))?.toString()
+def apkAbi = requestedAbi && requestedAbi != "all" ? requestedAbi : null
+
+android {
+    compileSdk 36
     buildToolsVersion '36.0.0'
 
     defaultConfig.applicationId = APP_PACKAGE
 
-    def targetAbi = project.findProperty("TARGET_ABI") ?: project.findProperty("targetAbi") ?: project.findProperty("abi")
-    if (targetAbi != null && !targetAbi.toString().isEmpty()) {
-        defaultConfig.ndk {
-            abiFilters targetAbi.toString()
-        }
-    }
 
-    sourceSets.main.jniLibs.srcDirs = ['../TMessagesProj/jni/']
-
-    lintOptions {
-        disable 'MissingTranslation'
-        disable 'ExtraTranslation'
-        disable 'BlockedPrivateApi'
+    lint {
+        disable += ['MissingTranslation', 'ExtraTranslation', 'BlockedPrivateApi']
     }
 
     compileOptions {
@@ -82,6 +79,12 @@ android {
             storePassword System.getenv('CHERRYGRAM_KEY_PASSWORD') ?: project.findProperty('RELEASE_KEY_PASSWORD') ?: 'android'
             keyAlias System.getenv('CHERRYGRAM_KEY_ALIAS') ?: project.findProperty('RELEASE_KEY_ALIAS') ?: 'cherrygramNB'
             keyPassword System.getenv('CHERRYGRAM_KEY_PASSWORD') ?: project.findProperty('RELEASE_KEY_PASSWORD') ?: 'android'
+        }
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
         }
     }
 
@@ -142,32 +145,15 @@ android {
                 //noinspection ChromeOsAbiSupport
                 abiFilters "armeabi-v7a", "arm64-v8a"/*, "x86", "x86_64"*/
             }
-            ext {
-                abiVersionCode = 1
-            }
-            buildConfigField "boolean", "BUNDLE", "true"
-        }
-        bundleAfat_SDK23 {
-            ndk {
-                //noinspection ChromeOsAbiSupport
-                abiFilters "armeabi-v7a", "arm64-v8a"/*, "x86", "x86_64"*/
-            }
-            sourceSets.debug {
-                manifest.srcFile '../TMessagesProj/config/debug/AndroidManifest_SDK23.xml'
-            }
-            sourceSets.release {
-                manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_SDK23.xml'
-            }
-            minSdkVersion 23
-            ext {
-                abiVersionCode = 2
-            }
             buildConfigField "boolean", "BUNDLE", "true"
         }
         afat {
             ndk {
-                //noinspection ChromeOsAbiSupport
-                abiFilters "armeabi-v7a", "arm64-v8a"/*, "x86", "x86_64"*/
+                if (apkAbi) {
+                    abiFilters apkAbi
+                } else {
+                    abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+                }
             }
             sourceSets.debug {
                 manifest.srcFile '../TMessagesProj/config/debug/AndroidManifest_SDK23.xml'
@@ -178,36 +164,15 @@ android {
             sourceSets.standalone {
                 manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_standalone.xml'
             }
-            ext {
-                abiVersionCode = 9
-            }
             buildConfigField "boolean", "BUNDLE", "false"
         }
     }
 
     defaultConfig.versionCode = Integer.parseInt(APP_VERSION_CODE)
 
-    applicationVariants.configureEach { variant ->
-        variant.outputs.configureEach { output ->
-            def abi = output.getFilter('ABI')
-            if (abi == null) abi = 'universal'
-            def isBeta = (project.hasProperty("IS_BETA") && project.property("IS_BETA") == "true") || (project.hasProperty("isBeta") && project.property("isBeta") == "true")
-            def betaSuffix = isBeta ? "-beta" : ""
-            outputFileName = "CherrygramNB-${APP_VERSION_NAME_CHERRY}${betaSuffix}-TG-${defaultConfig.versionName}-${abi}.apk"
-            output.versionCodeOverride = defaultConfig.versionCode * 10
-        }
-    }
-
-    variantFilter { variant ->
-        def names = variant.flavors*.name
-        if (variant.buildType.name != "release" && !names.contains("afat")) {
-            setIgnore(true)
-        }
-    }
-
     defaultConfig {
-        minSdkVersion 24
-        targetSdkVersion 36
+        minSdk 24
+        targetSdk 36
         versionName APP_VERSION_NAME
         ndkVersion "27.2.12479018"
 
@@ -218,8 +183,8 @@ android {
         externalNativeBuild {
             cmake {
                 version '3.22.1'
-                arguments '-DANDROID_STL=c++_static', '-DANDROID_PLATFORM=android-21' // , '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
-                targets 'tmessages.49'
+                arguments '-DANDROID_STL=c++_static', '-DANDROID_PLATFORM=android-24', '-DCG_DEV_BUILD=OFF' // , '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
+                targets 'tmessages.49', 'twidget'
             }
         }
     }
@@ -229,8 +194,8 @@ android {
     }
     namespace 'org.telegram.messenger.regular'
 
-    lintOptions {
-        checkReleaseBuilds false
+    lint {
+        checkReleaseBuilds = false
     }
 
     bundle {
@@ -316,4 +281,22 @@ tasks.configureEach { task ->
     }
 }
 
+/*// Version code digit by flavor and the variant filter are in TelegramBuildAppPlugin.
+telegramApp {
+    apkName = "app.apk"
+}*/
+
+def betaSuffix = (project.findProperty("IS_BETA") ?: project.findProperty("isBeta"))?.toBoolean() ? "-beta" : ""
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.outputs.each { output ->
+            def abi = output.filters.find { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier ?: apkAbi ?: 'universal'
+            output.outputFileName.set("CherrygramNB-${APP_VERSION_NAME_CHERRY}${betaSuffix}-TG-${APP_VERSION_NAME}-${abi}.apk")
+            output.versionCode.set(Integer.parseInt(APP_VERSION_CODE) * 10)
+        }
+    }
+}
+
 apply plugin: 'com.google.gms.google-services'
+
+tasks.named('preBuild') { dependsOn ':TMessagesProj_AppStandalone:generateProguardDict' }

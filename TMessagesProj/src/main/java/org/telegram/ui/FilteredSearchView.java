@@ -97,6 +97,8 @@ import java.util.Locale;
 import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
 
+import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
+
 @SuppressLint("ViewConstructor")
 public class FilteredSearchView extends FrameLayout implements Theme.Colorable, NotificationCenter.NotificationCenterDelegate, FactorAnimator.Target {
     private static final int ANIMATOR_ID_FLOATING_DATE_VISIBLE = 0;
@@ -117,6 +119,7 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
 
     private int columnsCount = 3;
     private int nextSearchRate;
+    private final HiddenUsers.SearchCursor searchCursor = new HiddenUsers.SearchCursor();
     String lastMessagesSearchString;
     String lastSearchFilterQueryString;
 
@@ -477,6 +480,8 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
         if (messageObject == null || messageObject.messageOwner == null) {
             return "";
         }
+        int visibility = HiddenUsers.messageMode(messageObject);
+        if (visibility != HiddenUsers.VISIBLE) return visibility == HiddenUsers.SPOILER ? HiddenUsers.label() : "";
         if (messageObject.isQuickReply()) {
             QuickRepliesController.QuickReply reply = QuickRepliesController.getInstance(messageObject.currentAccount).findReply(messageObject.getQuickReplyId());
             return reply == null ? "" : reply.name;
@@ -576,6 +581,7 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
         String currentSearchFilterQueryString = String.format(Locale.ENGLISH, "%d%d%d%d%d%s%s", dialogId, communityId, minDate, maxDate, currentSearchFilter == null ? -1 : currentSearchFilter.filterType, query, includeFolder);
         boolean filterAndQueryIsSame = lastSearchFilterQueryString != null && lastSearchFilterQueryString.equals(currentSearchFilterQueryString);
         boolean forceClear = !filterAndQueryIsSame && clearOldResults;
+        if (!filterAndQueryIsSame) searchCursor.reset();
         this.currentSearchFilter = currentSearchFilter;
         this.currentSearchDialogId = dialogId;
         this.currentSearchCommunityId = communityId;
@@ -649,9 +655,8 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
                 if (maxDate > 0) {
                     req.max_date = (int) (maxDate / 1000);
                 }
-                if (filterAndQueryIsSame && finalQuery.equals(lastMessagesSearchString) && !messages.isEmpty()) {
-                    MessageObject lastMessage = messages.get(messages.size() - 1);
-                    req.offset_id = lastMessage.getId();
+                if (filterAndQueryIsSame && finalQuery.equals(lastMessagesSearchString) && searchCursor.messageId() != 0) {
+                    req.offset_id = searchCursor.messageId();
                 } else {
                     req.offset_id = 0;
                 }
@@ -675,12 +680,10 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
                 if (maxDate > 0) {
                     req.max_date = (int) (maxDate / 1000);
                 }
-                if (filterAndQueryIsSame && finalQuery.equals(lastMessagesSearchString) && !messages.isEmpty()) {
-                    MessageObject lastMessage = messages.get(messages.size() - 1);
-                    req.offset_id = lastMessage.getId();
+                if (filterAndQueryIsSame && finalQuery.equals(lastMessagesSearchString) && searchCursor.messageId() != 0) {
+                    req.offset_id = searchCursor.messageId();
                     req.offset_rate = nextSearchRate;
-                    long id = MessageObject.getPeerId(lastMessage.messageOwner.peer_id);
-                    req.offset_peer = MessagesController.getInstance(currentAccount).getInputPeer(id);
+                    req.offset_peer = MessagesController.getInstance(currentAccount).getInputPeer(searchCursor.peerId());
                 } else {
                     req.offset_rate = 0;
                     req.offset_id = 0;
@@ -735,7 +738,7 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
                         sections.clear();
                         sectionArrays.clear();
                     }
-                    totalCount = res.count;
+                    boolean advanced = searchCursor.filterPage(messageObjects, currentSearchFilter == null);
                     currentDataQuery = finalQuery;
                     int n = messageObjects.size();
                     for (int i = 0; i < n; i++) {
@@ -754,10 +757,12 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
                             PhotoViewer.getInstance().addPhoto(messageObject, photoViewerClassGuid);
                         }
                     }
-                    if (messages.size() > totalCount) {
-                        totalCount = messages.size();
+                    totalCount = advanced ? searchCursor.visibleTotal(res.count, messages.size()) : messages.size();
+                    endReached = !advanced || messages.size() >= totalCount;
+                    if (!endReached && messageObjects.isEmpty() && isAttachedToWindow()) {
+                        search(dialogId, communityId, minDate, maxDate, currentSearchFilter, includeFolder, finalQuery, false);
+                        return;
                     }
-                    endReached = messages.size() >= totalCount;
 
                     if (messages.isEmpty()) {
                         if (currentSearchFilter != null) {
@@ -820,7 +825,9 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
                     if (!filterAndQueryIsSame) {
                         localTipChats.clear();
                         if (finalResultArray != null) {
-                            localTipChats.addAll(finalResultArray);
+                            for (Object peer : finalResultArray) {
+                                if (HiddenUsers.mode(HiddenUsers.userId(peer)) == HiddenUsers.VISIBLE) localTipChats.add(peer);
+                            }
                         }
                         if (finalQuery != null && finalQuery.length() >= 3 && (LocaleController.getString(R.string.SavedMessages).toLowerCase().startsWith(finalQuery) ||
                                 "saved messages".startsWith(finalQuery))) {

@@ -1448,4 +1448,5 @@
     <string name="CGNB_DialogCannedResponses">Antwortvorlagen (Trennzeichen ;)</string>
     <string name="CGNB_DialogAutoresponderText">Auto-Responder Nachricht</string>
     <string name="CGNB_PinSet">PIN festgelegt: %1$s</string>
+    <string name="CGNB_BasedOnCherrygram">Basiert auf Cherrygram</string>
 </resources>

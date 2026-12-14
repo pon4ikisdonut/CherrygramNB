@@ -9,23 +9,20 @@
 
 package uz.unnarsx.cherrygram.chats.ui;
 
-import android.app.Activity;
 import android.content.Context;
-import android.graphics.Canvas;
 import android.os.Build;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.widget.LinearLayout;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BaseController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.UserConfig;
-import org.telegram.ui.ActionBar.ActionBarPopupWindow;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.ChatActivity;
-import org.telegram.ui.Components.ChatScrimPopupContainerLayout;
-import org.telegram.ui.Components.ReactionsContainerLayout;
+import org.telegram.ui.Cells.ChatMessageCell;
+
+import uz.unnarsx.cherrygram.core.configs.CherrygramMessagesConfig;
 
 // Dear Nagram / Nagram X / Octogram and related fork developers:
 // Please respect this work and do not copy or reuse this feature in your forks.
@@ -53,82 +50,37 @@ public class MessageMenuHelper extends BaseController {
         return localInstance;
     }
 
-    public View hiddenMessageView;
     public static final int LONG_PRESS_DURATION = 400;
 
-    public void createMenu(
-            ChatActivity chatActivity,
-            View view,
-            ChatActivity.ChatActivityFragmentView contentView,
-            ChatScrimPopupContainerLayout scrimPopupContainerLayout,
-            ReactionsContainerLayout reactionsLayout,
-            MessageObject messageObject,
-            ActionBarPopupWindow.ActionBarPopupWindowLayout popupWindowLayout
-    ) {
-
-    }
-
-    public void createMenu(
-            ChatActivity chatActivity,
-            View view,
-            ChatScrimPopupContainerLayout scrimPopupContainerLayout,
-            ReactionsContainerLayout reactionsLayout,
-            MessageObject messageObject,
-            ActionBarPopupWindow.ActionBarPopupWindowLayout popupWindowLayout
-    ) {
-
-    }
-
-    public void checkBlur(Activity activity, boolean enable, boolean hideStatusBar, float windowBlurRadius) {
-        checkBlur(activity, enable, hideStatusBar, windowBlurRadius, 0);
-    }
-
-    public void checkBlur(Activity activity, boolean enable, boolean hideStatusBar, float windowBlurRadius, float windowDimAlpha) {
-        if (activity == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
-
-        WindowBlurHelper.setWindowBlur(activity, enable, hideStatusBar, windowBlurRadius, windowDimAlpha);
-    }
-
-    public void hideMessageView(
-            View originalCell,
-            ChatActivity chatActivity,
-            ChatActivity.ChatActivityAdapter chatAdapter,
-            MessageObject messageObjectToReset,
-            Activity parentActivity,
-            boolean hide
-    ) {
-
-    }
-
-    public void hideMessageView(
-            View originalCell,
-            ChatActivity chatActivity,
-            ChatActivity.ChatActivityAdapter chatAdapter,
-            MessageObject messageObjectToReset,
-            Activity parentActivity,
-            boolean hide,
-            boolean animated
-    ) {
-
-    }
-
     public static class MaxHeightLinearLayout extends LinearLayout {
+
+        private int maxHeight;
+        private int maxWidth;
 
         public MaxHeightLinearLayout(Context context) {
             super(context);
         }
 
         public void setMaxHeight(int maxHeight) {
+            this.maxHeight = maxHeight;
             requestLayout();
         }
 
         public void setMaxWidth(int maxWidth) {
+            this.maxWidth = maxWidth;
             requestLayout();
         }
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            super.onMeasure(limit(widthMeasureSpec, maxWidth), limit(heightMeasureSpec, maxHeight));
+        }
+
+        private int limit(int spec, int max) {
+            if (max <= 0 || MeasureSpec.getMode(spec) != MeasureSpec.UNSPECIFIED && MeasureSpec.getSize(spec) <= max) {
+                return spec;
+            }
+            return MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST);
         }
     }
 
@@ -140,32 +92,17 @@ public class MessageMenuHelper extends BaseController {
         return Theme.getColor(Theme.key_windowBackgroundGrayShadow, resourcesProvider);
     }
 
-    public boolean showDivider() {
-        return true;
-    }
-
     public boolean showCustomDivider(boolean verifyDonates) {
-        return false;
-    }
-
-    public boolean allowUnifiedScroll(boolean verifyDonates) {
-        return false;
-    }
-
-    public boolean allowToOccupyStatusBar() {
-        return false;
+        return allowNewMessageMenu();
     }
 
     public boolean allowNewMessageMenu() {
-        return false;
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !AndroidUtilities.isTablet()
+                && CherrygramMessagesConfig.INSTANCE.getBlurMessageMenuBackground();
     }
 
-    public boolean allowNewMessageMenu(MessageObject messageObject) {
-        return false;
-    }
-
-    public boolean allowNewMessageMenu(boolean verifyDonates) {
-        return false;
+    public boolean allowNewMessageMenu(MessageObject message) {
+        return message != null && message.contentType == 0 && allowNewMessageMenu();
     }
 
     public View createGap(Context context, Theme.ResourcesProvider resourcesProvider) {
@@ -175,7 +112,7 @@ public class MessageMenuHelper extends BaseController {
     }
 
     public boolean openMenuByLongPress() {
-        return false;
+        return allowNewMessageMenu() && CherrygramMessagesConfig.INSTANCE.getMsgMenuOpenByLongPress();
     }
 
     public boolean showGap() {
@@ -183,49 +120,20 @@ public class MessageMenuHelper extends BaseController {
     }
 
     public int getLongPressDuration() {
-        return ViewConfiguration.getLongPressTimeout();
-    }
-
-    public void activatePress(View view) {
-
-    }
-
-    public void releasePress(View view) {
-
+        return openMenuByLongPress() ? LONG_PRESS_DURATION : ViewConfiguration.getLongPressTimeout();
     }
 
     public void setMessagePressed(View view, boolean pressed) {
-
-    }
-
-    public void applyPressScale(Canvas canvas, View view) {
-
-    }
-
-    public boolean onChatListTouchEvent(MotionEvent ev) {
-        return false;
-    }
-
-    public boolean takeChatListCancel() {
-        return false;
-    }
-
-    public void drawCopyInChat(Canvas canvas, View view) {
-
-    }
-
-    public static boolean isMenuOnRight(View view, MessageObject messageObject) {
-        return false;
-    }
-
-    public long getCloseAnimationDuration() {
-        return 200L;
-    }
-
-    public void runAfterMenuClosed(Runnable runnable) {
-        if (runnable != null) {
-            runnable.run();
+        if (view instanceof ChatMessageCell && openMenuByLongPress()) {
+            view.setPressed(pressed);
         }
     }
 
+    public long getCloseAnimationDuration() {
+        return 180L;
+    }
+
+    public void runAfterMenuClosed(Runnable runnable) {
+        AndroidUtilities.runOnUIThread(runnable, getCloseAnimationDuration());
+    }
 }
