@@ -54,6 +54,9 @@ import uz.unnarsx.cherrygram.preferences.CherrygramPreferencesNavigator;
 public final class ClientBadgeInfoSheet {
 
     private static final String NAME_PLACEHOLDER = "\u0001";
+    private static final int ACTION_OPEN_CHANNEL = 0;
+    private static final int ACTION_SUPPORT = 1;
+    private static final int ACTION_OPEN_CHAT = 2;
 
     private ClientBadgeInfoSheet() {
     }
@@ -91,25 +94,38 @@ public final class ClientBadgeInfoSheet {
         int accentColor = ClientBadges.colorForRole(role);
         int titleRes;
         int descRes;
-        boolean showSupportAction;
-        if (role == ClientBadges.ROLE_DEVELOPER) {
+        int actionType;
+        if (role == ClientBadges.ROLE_OFFICIAL) {
+            TLRPC.Chat chat = isChannel ? fragment.getMessagesController().getChat(-dialogId) : null;
+            boolean isGroup = chat != null && !chat.broadcast;
+            if (isGroup) {
+                titleRes = R.string.CGNB_BadgeOfficialChatTitle;
+                descRes = R.string.CGNB_BadgeOfficialChatDesc;
+                actionType = ACTION_OPEN_CHANNEL;
+            } else {
+                titleRes = R.string.CGNB_BadgeOfficialTitle;
+                descRes = R.string.CGNB_BadgeOfficialDesc;
+                actionType = isChannel ? ACTION_OPEN_CHAT : ACTION_OPEN_CHANNEL;
+            }
+        } else if (role == ClientBadges.ROLE_DEVELOPER) {
             titleRes = isChannel ? R.string.CGNB_BadgeDeveloperChannelTitle : R.string.CGNB_BadgeDeveloperTitle;
             descRes = isChannel ? R.string.CGNB_BadgeDeveloperChannelDesc : R.string.CGNB_BadgeDeveloperDesc;
-            showSupportAction = false;
+            actionType = ACTION_OPEN_CHANNEL;
         } else {
             titleRes = isChannel ? R.string.CGNB_BadgeSupporterChannelTitle : R.string.CGNB_BadgeSupporterTitle;
             descRes = isChannel ? R.string.CGNB_BadgeSupporterChannelDesc : R.string.CGNB_BadgeSupporterDesc;
-            showSupportAction = true;
+            actionType = ACTION_SUPPORT;
         }
 
         showSheet(
                 fragment,
                 accentColor,
+                role == ClientBadges.ROLE_OFFICIAL ? ClientBadges.COLOR_OFFICIAL_FOREGROUND : 0,
                 getString(titleRes),
                 descRes,
                 peerName,
                 null,
-                showSupportAction
+                actionType
         );
     }
 
@@ -139,22 +155,24 @@ public final class ClientBadgeInfoSheet {
         showSheet(
                 fragment,
                 accentColor,
+                0,
                 getString(titleRes),
                 descRes,
                 peerName,
                 document,
-                !isOwner
+                isOwner ? ACTION_OPEN_CHANNEL : ACTION_SUPPORT
         );
     }
 
     private static void showSheet(
             BaseFragment fragment,
             int accentColor,
+            int foregroundColor,
             String title,
             int descRes,
             String peerName,
             @Nullable TLRPC.Document document,
-            boolean showSupportAction
+            int actionType
     ) {
         Context context = fragment.getParentActivity();
         Theme.ResourcesProvider resourcesProvider = fragment.getResourceProvider();
@@ -212,6 +230,9 @@ public final class ClientBadgeInfoSheet {
             circleContainer.setBackground(Theme.createCircleDrawable(dp(76), accentColor));
             ImageView logoView = new ImageView(context);
             logoView.setImageResource(R.drawable.cgnb_foreground);
+            if (foregroundColor != 0) {
+                logoView.setColorFilter(new PorterDuffColorFilter(foregroundColor, PorterDuff.Mode.SRC_IN));
+            }
             logoView.setScaleType(ImageView.ScaleType.FIT_CENTER);
             circleContainer.addView(logoView, LayoutHelper.createFrame(88, 88, Gravity.CENTER));
             iconContainer.addView(circleContainer, LayoutHelper.createFrame(76, 76, Gravity.CENTER));
@@ -262,14 +283,24 @@ public final class ClientBadgeInfoSheet {
         ButtonWithCounterView actionButton = new ButtonWithCounterView(context, resourcesProvider).setRound();
         ScaleStateListAnimator.apply(actionButton, 0.02f, 1.5f);
         actionButton.setColor(accentColor);
-        actionButton.setText(
-                showSupportAction ? getString(R.string.CGNB_BadgeSupportProject) : getString(R.string.CGNB_BadgeOpenChannel),
-                false
-        );
+        if (foregroundColor != 0) {
+            actionButton.setTextColor(foregroundColor);
+        }
+        int actionTextRes;
+        if (actionType == ACTION_SUPPORT) {
+            actionTextRes = R.string.CGNB_BadgeSupportProject;
+        } else if (actionType == ACTION_OPEN_CHAT) {
+            actionTextRes = R.string.CGNB_BadgeOpenChat;
+        } else {
+            actionTextRes = R.string.CGNB_BadgeOpenChannel;
+        }
+        actionButton.setText(getString(actionTextRes), false);
         actionButton.setOnClickListener(v -> {
             sheet.dismiss();
-            if (showSupportAction) {
+            if (actionType == ACTION_SUPPORT) {
                 CherrygramPreferencesNavigator.INSTANCE.createDonate(fragment);
+            } else if (actionType == ACTION_OPEN_CHAT) {
+                openChat(fragment);
             } else {
                 openChannel(fragment);
             }
@@ -329,6 +360,16 @@ public final class ClientBadgeInfoSheet {
             mc.openByUserName(Constants.CG_CHANNEL_USERNAME, fragment, 1);
         } else if (fragment.getParentActivity() != null) {
             Browser.openUrl(fragment.getParentActivity(), Constants.CG_CHANNEL_URL);
+        }
+    }
+
+    private static void openChat(BaseFragment fragment) {
+        int currentAccount = fragment.getCurrentAccount();
+        MessagesController mc = MessagesController.getInstance(currentAccount);
+        if (mc != null) {
+            mc.openByUserName(Constants.CG_CHAT_USERNAME, fragment, 1);
+        } else if (fragment.getParentActivity() != null) {
+            Browser.openUrl(fragment.getParentActivity(), Constants.CG_CHAT_URL);
         }
     }
 }

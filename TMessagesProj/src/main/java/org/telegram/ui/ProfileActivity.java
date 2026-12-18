@@ -13032,7 +13032,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         title = Emoji.replaceEmoji(title, nameTextView.getPaint().getFontMetricsInt(), false);
                     } catch (Exception ignore) {
                     }
-                    if (!isTopic && chat.broadcast) title = ClientBadges.name(title, -chat.id);
+                    if (!isTopic) title = ClientBadges.name(title, ClientBadges.peerId(null, chat));
                     if (nameTextView.setText(title)) {
                         changed = true;
                     }

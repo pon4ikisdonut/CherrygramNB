@@ -612,7 +612,12 @@
     <string name="CGNB_BadgeCgSupporterTitle">Спонсор Cherrygram</string>
     <string name="CGNB_BadgeCgSupporterDesc">**%s** поддержал(а) разработку **Cherrygram**.</string>
     <string name="CGNB_BadgeLocalNote">Этот значок отображается только в CherrygramNB и не даёт дополнительных прав в Telegram.</string>
+    <string name="CGNB_BadgeOfficialTitle">Официальный канал CherrygramNB</string>
+    <string name="CGNB_BadgeOfficialDesc">**%s** — официальный канал клиента **CherrygramNB**.</string>
+    <string name="CGNB_BadgeOfficialChatTitle">Официальный чат CherrygramNB</string>
+    <string name="CGNB_BadgeOfficialChatDesc">**%s** — официальный чат сообщества **CherrygramNB**.</string>
     <string name="CGNB_BadgeOpenChannel">Открыть @CherrygramNB</string>
+    <string name="CGNB_BadgeOpenChat">Открыть @cherrygramnbchat</string>
     <string name="CGNB_BadgeSupportProject">Поддержать CherrygramNB</string>
 
     <string name="DP_Support">Нравится Cherrygram? Поддержите!</string>

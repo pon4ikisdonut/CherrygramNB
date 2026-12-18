@@ -8,6 +8,8 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.RectF;
 import android.os.SystemClock;
 import android.text.Layout;
@@ -41,29 +43,35 @@ public final class ClientBadges {
     public static final int ROLE_NONE = 0;
     public static final int ROLE_DEVELOPER = 1;
     public static final int ROLE_SUPPORTER = 2;
+    public static final int ROLE_OFFICIAL = 3;
 
     public static final int COLOR_DEVELOPER = 0xFF9255E8;
     public static final int COLOR_SUPPORTER = 0xFFF14E98;
+    public static final int COLOR_OFFICIAL = 0xFFF5B700;
+    public static final int COLOR_OFFICIAL_FOREGROUND = 0xFF231A00;
 
     private static final String DEVS = "adm.txt";
     private static final String SUPPORTERS = "prem.txt";
+    private static final String OFFICIAL = "offc.txt";
     private static final int MAX_BYTES = 128 * 1024;
     private static final long REFRESH_MS = TimeUnit.HOURS.toMillis(6);
     private static final long RETRY_MS = TimeUnit.MINUTES.toMillis(15);
     private static final long[] EMPTY = new long[0];
-    private static volatile ClientBadges current = new ClientBadges(EMPTY, EMPTY);
+    private static volatile ClientBadges current = new ClientBadges(EMPTY, EMPTY, EMPTY);
     private static long nextCheck;
     private static volatile int revision;
     private final long[] developers;
     private final long[] supporters;
+    private final long[] official;
 
     public static int revision() {
         return revision;
     }
 
-    private ClientBadges(long[] developers, long[] supporters) {
+    private ClientBadges(long[] developers, long[] supporters, long[] official) {
         this.developers = developers;
         this.supporters = supporters;
+        this.official = official;
     }
 
     public static void refreshIfNeeded() {
@@ -76,12 +84,14 @@ public final class ClientBadges {
                 SharedPreferences cache = ApplicationLoader.applicationContext.getSharedPreferences("cgnb_badges", Context.MODE_PRIVATE);
                 long[] devs = cached(cache, DEVS);
                 long[] fans = cached(cache, SUPPORTERS);
-                publish(devs, fans);
+                long[] offc = cached(cache, OFFICIAL);
+                publish(devs, fans, offc);
                 long[] newDevs = refresh(cache, DEVS, devs);
                 long[] newFans = refresh(cache, SUPPORTERS, fans);
-                publish(newDevs != null ? newDevs : devs, newFans != null ? newFans : fans);
-                if (newDevs != null && newFans != null) {
-                    delay = Math.min(remaining(cache, DEVS), remaining(cache, SUPPORTERS));
+                long[] newOffc = refresh(cache, OFFICIAL, offc);
+                publish(newDevs != null ? newDevs : devs, newFans != null ? newFans : fans, newOffc != null ? newOffc : offc);
+                if (newDevs != null && newFans != null && newOffc != null) {
+                    delay = Math.min(Math.min(remaining(cache, DEVS), remaining(cache, SUPPORTERS)), remaining(cache, OFFICIAL));
                 }
             } finally {
                 final long when = SystemClock.elapsedRealtime() + delay;
@@ -158,10 +168,10 @@ public final class ClientBadges {
         return ids;
     }
 
-    private static void publish(long[] devs, long[] fans) {
+    private static void publish(long[] devs, long[] fans, long[] offc) {
         AndroidUtilities.runOnUIThread(() -> {
-            if (Arrays.equals(current.developers, devs) && Arrays.equals(current.supporters, fans)) return;
-            current = new ClientBadges(devs, fans);
+            if (Arrays.equals(current.developers, devs) && Arrays.equals(current.supporters, fans) && Arrays.equals(current.official, offc)) return;
+            current = new ClientBadges(devs, fans, offc);
             revision++;
             for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
                 if (!UserConfig.getInstance(account).isClientActivated()) continue;
@@ -173,14 +183,23 @@ public final class ClientBadges {
 
     public static int role(long dialogId) {
         ClientBadges badges = current;
-        if (dialogId == 0 || badges.developers.length == 0 && badges.supporters.length == 0) return ROLE_NONE;
+        if (dialogId == 0 || (badges.developers.length == 0 && badges.supporters.length == 0 && badges.official.length == 0)) return ROLE_NONE;
         if (HiddenUsers.mode(dialogId) != HiddenUsers.VISIBLE) return ROLE_NONE;
+        if (Arrays.binarySearch(badges.official, dialogId) >= 0) return ROLE_OFFICIAL;
         if (Arrays.binarySearch(badges.developers, dialogId) >= 0) return ROLE_DEVELOPER;
         if (Arrays.binarySearch(badges.supporters, dialogId) >= 0) return ROLE_SUPPORTER;
         return ROLE_NONE;
     }
 
+    public static boolean isOfficial(long dialogId) {
+        ClientBadges badges = current;
+        return dialogId != 0 && badges.official.length != 0
+                && HiddenUsers.mode(dialogId) == HiddenUsers.VISIBLE
+                && Arrays.binarySearch(badges.official, dialogId) >= 0;
+    }
+
     public static int colorForRole(int role) {
+        if (role == ROLE_OFFICIAL) return COLOR_OFFICIAL;
         if (role == ROLE_DEVELOPER) return COLOR_DEVELOPER;
         if (role == ROLE_SUPPORTER) return COLOR_SUPPORTER;
         return 0;
@@ -192,7 +211,8 @@ public final class ClientBadges {
 
     public static long peerId(TLRPC.User user, TLRPC.Chat chat) {
         if (user != null) return user.id;
-        return chat != null && chat.broadcast ? -chat.id : 0;
+        if (chat == null) return 0;
+        return chat.broadcast || isOfficial(-chat.id) ? -chat.id : 0;
     }
 
     public static CharSequence name(CharSequence text, long dialogId) {
@@ -295,6 +315,7 @@ public final class ClientBadges {
     public static final class BadgeSpan extends ReplacementSpan {
         private static final Bitmap LOGO = BitmapFactory.decodeResource(ApplicationLoader.applicationContext.getResources(), R.drawable.cgnb_foreground);
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private final Paint icon = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final RectF target = new RectF();
         public final long dialogId;
         public final int role;
@@ -305,6 +326,9 @@ public final class ClientBadges {
             this.role = role;
             this.color = colorForRole(role);
             fill.setColor(this.color);
+            if (role == ROLE_OFFICIAL) {
+                icon.setColorFilter(new PorterDuffColorFilter(COLOR_OFFICIAL_FOREGROUND, PorterDuff.Mode.SRC_IN));
+            }
         }
 
         static int width(Paint paint) {
@@ -322,10 +346,11 @@ public final class ClientBadges {
             float cx = x + dp(4) + radius;
             float cy = baseline + (paint.ascent() + paint.descent()) / 2;
             fill.setAlpha(paint.getAlpha());
+            icon.setAlpha(paint.getAlpha());
             canvas.drawCircle(cx, cy, radius, fill);
             float half = radius * 1.16f;
             target.set(cx - half, cy - half, cx + half, cy + half);
-            if (LOGO != null) canvas.drawBitmap(LOGO, null, target, fill);
+            if (LOGO != null) canvas.drawBitmap(LOGO, null, target, icon);
         }
     }
 }

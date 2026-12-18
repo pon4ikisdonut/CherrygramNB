@@ -622,7 +622,12 @@
     <string name="CGNB_BadgeCgSupporterTitle">Cherrygram Supporter</string>
     <string name="CGNB_BadgeCgSupporterDesc">**%s** supported the development of **Cherrygram**.</string>
     <string name="CGNB_BadgeLocalNote">This badge is visible only inside CherrygramNB and does not grant extra permissions in Telegram.</string>
+    <string name="CGNB_BadgeOfficialTitle">Official CherrygramNB Channel</string>
+    <string name="CGNB_BadgeOfficialDesc">**%s** is an official channel of the **CherrygramNB** client.</string>
+    <string name="CGNB_BadgeOfficialChatTitle">Official CherrygramNB Chat</string>
+    <string name="CGNB_BadgeOfficialChatDesc">**%s** is an official chat of the **CherrygramNB** community.</string>
     <string name="CGNB_BadgeOpenChannel">Open @CherrygramNB</string>
+    <string name="CGNB_BadgeOpenChat">Open @cherrygramnbchat</string>
     <string name="CGNB_BadgeSupportProject">Support CherrygramNB</string>
 
     <string name="DP_Support">Like Cherrygram? Support it!</string>
