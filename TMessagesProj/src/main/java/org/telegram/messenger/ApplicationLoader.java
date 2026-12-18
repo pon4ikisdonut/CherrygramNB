@@ -385,6 +385,7 @@ public class ApplicationLoader extends Application {
                 if (wasInBackground) {
                     ensureCurrentNetworkGet(true);
                     SimBindController.onAppForeground();
+                    uz.unnarsx.cherrygram.core.ClientBadges.refreshIfNeeded();
                 }
             }
 
@@ -417,6 +418,7 @@ public class ApplicationLoader extends Application {
         //}
 
         initCG();
+        uz.unnarsx.cherrygram.core.ClientBadges.refreshIfNeeded();
     }
 
     private final Runnable debugEverySecondChecks = () -> AndroidUtilities.runOnUIThread(() -> {

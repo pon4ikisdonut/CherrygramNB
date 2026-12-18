@@ -34,7 +34,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
 
@@ -54,11 +54,11 @@ public final class ClientBadges {
     private static final String SUPPORTERS = "prem.txt";
     private static final String OFFICIAL = "offc.txt";
     private static final int MAX_BYTES = 128 * 1024;
-    private static final long REFRESH_MS = TimeUnit.HOURS.toMillis(6);
-    private static final long RETRY_MS = TimeUnit.MINUTES.toMillis(15);
+    private static final long MIN_INTERVAL_MS = 2_000L;
     private static final long[] EMPTY = new long[0];
     private static volatile ClientBadges current = new ClientBadges(EMPTY, EMPTY, EMPTY);
-    private static long nextCheck;
+    private static final AtomicBoolean refreshing = new AtomicBoolean();
+    private static volatile long lastCheck;
     private static volatile int revision;
     private final long[] developers;
     private final long[] supporters;
@@ -75,27 +75,24 @@ public final class ClientBadges {
     }
 
     public static void refreshIfNeeded() {
-        // Called from ApplicationLoader.onResume on the UI thread.
-        if (SystemClock.elapsedRealtime() < nextCheck) return;
-        nextCheck = Long.MAX_VALUE;
+        long now = SystemClock.elapsedRealtime();
+        long prev = lastCheck;
+        if (prev != 0 && now - prev < MIN_INTERVAL_MS) return;
+        if (!refreshing.compareAndSet(false, true)) return;
+        lastCheck = now;
         new Thread(() -> {
-            long delay = RETRY_MS;
             try {
                 SharedPreferences cache = ApplicationLoader.applicationContext.getSharedPreferences("cgnb_badges", Context.MODE_PRIVATE);
                 long[] devs = cached(cache, DEVS);
                 long[] fans = cached(cache, SUPPORTERS);
                 long[] offc = cached(cache, OFFICIAL);
                 publish(devs, fans, offc);
-                long[] newDevs = refresh(cache, DEVS, devs);
-                long[] newFans = refresh(cache, SUPPORTERS, fans);
-                long[] newOffc = refresh(cache, OFFICIAL, offc);
+                long[] newDevs = refresh(cache, DEVS);
+                long[] newFans = refresh(cache, SUPPORTERS);
+                long[] newOffc = refresh(cache, OFFICIAL);
                 publish(newDevs != null ? newDevs : devs, newFans != null ? newFans : fans, newOffc != null ? newOffc : offc);
-                if (newDevs != null && newFans != null && newOffc != null) {
-                    delay = Math.min(Math.min(remaining(cache, DEVS), remaining(cache, SUPPORTERS)), remaining(cache, OFFICIAL));
-                }
             } finally {
-                final long when = SystemClock.elapsedRealtime() + delay;
-                AndroidUtilities.runOnUIThread(() -> nextCheck = when);
+                refreshing.set(false);
             }
         }, "CherrygramNB badges").start();
     }
@@ -105,21 +102,17 @@ public final class ClientBadges {
         return ids == null ? EMPTY : ids;
     }
 
-    private static long remaining(SharedPreferences cache, String name) {
-        long age = System.currentTimeMillis() - cache.getLong(name + "_time", 0);
-        return age < 0 || age >= REFRESH_MS ? 0 : REFRESH_MS - age;
-    }
-
-    private static long[] refresh(SharedPreferences cache, String name, long[] previous) {
-        if (remaining(cache, name) > 0) return previous;
+    private static long[] refresh(SharedPreferences cache, String name) {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL("https://femboy.pp.ua/" + name).openConnection();
             connection.setInstanceFollowRedirects(false);
+            connection.setUseCaches(false);
             connection.setConnectTimeout(5000);
             connection.setReadTimeout(6000);
             connection.setRequestProperty("User-Agent", "CherrygramNB/1.0 (Android)");
             connection.setRequestProperty("Accept", "text/plain");
+            connection.setRequestProperty("Cache-Control", "no-cache");
             if (connection.getResponseCode() != HttpURLConnection.HTTP_OK || connection.getContentLength() > MAX_BYTES) return null;
             String type = connection.getContentType();
             if (type != null && type.regionMatches(true, 0, "text/html", 0, 9)) return null;
@@ -134,7 +127,7 @@ public final class ClientBadges {
                 String raw = output.toString(StandardCharsets.UTF_8.name());
                 long[] ids = parse(raw);
                 if (ids == null) return null;
-                cache.edit().putString(name, raw).putLong(name + "_time", System.currentTimeMillis()).apply();
+                cache.edit().putString(name, raw).apply();
                 return ids;
             }
         } catch (IOException | SecurityException ignored) {
