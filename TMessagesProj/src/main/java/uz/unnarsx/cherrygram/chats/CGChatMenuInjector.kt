@@ -284,7 +284,7 @@ object CGChatMenuInjector {
 
     fun injectNews(io: ItemOptions, fragment: BaseFragment) {
         io.addIf(
-            fragment.messagesController.newsFeedAllowed() && (!CherrygramAppearanceConfig.showMainTabs /*|| !MainTabsManager.hasTab(MainTabsManager.TabType.NEWS*/),
+            fragment.messagesController.newsFeedAllowed() && (!CherrygramAppearanceConfig.showMainTabs || !MainTabsManager.hasTab(MainTabsManager.TabType.NEWS, fragment.currentAccount)),
             R.drawable.tabs_news_outline_24,
             getString(R.string.NewsTitle)
         ) {

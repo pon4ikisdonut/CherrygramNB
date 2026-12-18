@@ -172,4 +172,26 @@ object CherrygramNBConfig {
         }
         return false
     }
+
+    // 9. Profile Music & Track Covers
+    const val PROFILE_MUSIC_SOURCE_AUTO = 0
+    const val PROFILE_MUSIC_SOURCE_LOCAL_ONLY = 1
+    const val PROFILE_MUSIC_SOURCE_ONLINE_FIRST = 2
+
+    const val PROFILE_MUSIC_QUALITY_LOW = 0
+    const val PROFILE_MUSIC_QUALITY_MEDIUM = 1
+    const val PROFILE_MUSIC_QUALITY_HIGH = 2
+
+    const val PROFILE_MUSIC_SHAPE_SQUARE = 0
+    const val PROFILE_MUSIC_SHAPE_ROUNDED = 1
+    const val PROFILE_MUSIC_SHAPE_CIRCLE = 2
+
+    var profileMusicShowCover by sharedPreferences.boolean("nb_profile_music_show_cover", true)
+    var profileMusicCoverSource by sharedPreferences.int("nb_profile_music_cover_source", PROFILE_MUSIC_SOURCE_AUTO)
+    var profileMusicCoverQuality by sharedPreferences.int("nb_profile_music_cover_quality", PROFILE_MUSIC_QUALITY_HIGH)
+    var profileMusicCoverSize by sharedPreferences.int("nb_profile_music_cover_size", 48)
+    var profileMusicCoverShape by sharedPreferences.int("nb_profile_music_cover_shape", PROFILE_MUSIC_SHAPE_ROUNDED)
+    var profileMusicApplyToPlaylists by sharedPreferences.boolean("nb_profile_music_apply_to_playlists", true)
+    var profileMusicShowDuration by sharedPreferences.boolean("nb_profile_music_show_duration", true)
+    var profileMusicShowProgress by sharedPreferences.boolean("nb_profile_music_show_progress", true)
 }

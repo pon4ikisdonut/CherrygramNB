@@ -604,6 +604,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
         }
 
+        default void didPressClientBadge(ChatMessageCell cell, long dialogId) {
+        }
+
         default void didPressUserAvatar(ChatMessageCell cell, TLRPC.User user, float touchX, float touchY, boolean asForward) {
         }
 
@@ -2152,6 +2155,47 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
         final String label = text.toString().trim();
         return TextUtils.isEmpty(label) ? null : label;
+    }
+
+    private boolean checkClientBadgeMotionEvent(MotionEvent event) {
+        if (!drawNameLayout || nameLayout == null || currentMessageObject == null || currentMessageObject.isSponsored()) {
+            clientBadgePressed = false;
+            clientBadgePressedDialogId = 0;
+            return false;
+        }
+        int action = event.getAction();
+        if (action == MotionEvent.ACTION_DOWN) {
+            float maxRight = (nameStatusSelector != null && (currentNameStatus != null || currentNameCherrygramStatus != 0) && !nameStatusSelector.getBounds().isEmpty())
+                    ? (nameStatusSelector.getBounds().left - dp(1) - lastNameLayoutX)
+                    : Float.POSITIVE_INFINITY;
+            long badgeId = ClientBadges.findBadgePeerAt(nameLayout, getEventX(event) - lastNameLayoutX, getEventY(event) - lastNameLayoutY, dp(5), maxRight);
+            if (badgeId != 0) {
+                clientBadgePressed = true;
+                clientBadgePressedDialogId = badgeId;
+                clientBadgeDownX = getEventX(event);
+                clientBadgeDownY = getEventY(event);
+                return true;
+            }
+            return false;
+        } else if (action == MotionEvent.ACTION_MOVE && clientBadgePressed) {
+            if (Math.abs(getEventX(event) - clientBadgeDownX) >= AndroidUtilities.touchSlop
+                    || Math.abs(getEventY(event) - clientBadgeDownY) >= AndroidUtilities.touchSlop) {
+                clientBadgePressed = false;
+                clientBadgePressedDialogId = 0;
+                return false;
+            }
+            return true;
+        } else if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) && clientBadgePressed) {
+            long badgeId = clientBadgePressedDialogId;
+            clientBadgePressed = false;
+            clientBadgePressedDialogId = 0;
+            if (action == MotionEvent.ACTION_UP && badgeId != 0 && delegate != null) {
+                delegate.didPressClientBadge(this, badgeId);
+                return true;
+            }
+            return false;
+        }
+        return false;
     }
 
     protected boolean checkNameMotionEvent(MotionEvent event) {
@@ -4469,6 +4513,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
         if(!result) {
             result = checkAdminMotionEvent(event);
+        }
+        if (!result) {
+            result = checkClientBadgeMotionEvent(event);
         }
         if (!result) {
             result = checkNameMotionEvent(event);
@@ -19909,6 +19956,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
             }
 
+            lastNameLayoutX = nx;
+            lastNameLayoutY = ny;
             canvas.translate(nx, ny);
             oldAlpha = Theme.chat_namePaint.getAlpha();
             Theme.chat_namePaint.setAlpha((int) (oldAlpha * nameAlpha));
@@ -25028,6 +25077,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     private long currentNameCherrygramStatus;
     private AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable cherrygramNameStatusDrawable;
+    private boolean clientBadgePressed;
+    private long clientBadgePressedDialogId;
+    private float clientBadgeDownX;
+    private float clientBadgeDownY;
+    private float lastNameLayoutX;
+    private float lastNameLayoutY;
     private int nameStatusViaExtra;
     private int forwardDateExtraHeight;
 

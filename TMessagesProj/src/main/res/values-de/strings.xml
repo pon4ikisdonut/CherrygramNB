@@ -1449,4 +1449,27 @@
     <string name="CGNB_DialogAutoresponderText">Auto-Responder Nachricht</string>
     <string name="CGNB_PinSet">PIN festgelegt: %1$s</string>
     <string name="CGNB_BasedOnCherrygram">Basiert auf Cherrygram</string>
+    <string name="CGNB_HeaderProfileMusic">Profilmusik &amp; Cover</string>
+    <string name="CGNB_ProfileMusicShowCover">Titelcover anzeigen</string>
+    <string name="CGNB_ProfileMusicShowCoverDesc">Albumcover in der Profil-Player-Karte anzeigen</string>
+    <string name="CGNB_ProfileMusicCoverSource">Cover-Quelle</string>
+    <string name="CGNB_ProfileMusicSourceAuto">Auto (Datei → Telegram → iTunes)</string>
+    <string name="CGNB_ProfileMusicSourceLocal">Nur Datei &amp; Telegram</string>
+    <string name="CGNB_ProfileMusicSourceOnlineFirst">Online-Cover (iTunes) zuerst</string>
+    <string name="CGNB_ProfileMusicCoverQuality">Cover-Qualität</string>
+    <string name="CGNB_ProfileMusicQualityLow">Niedrig (100–120 px)</string>
+    <string name="CGNB_ProfileMusicQualityMedium">Mittel (360 px)</string>
+    <string name="CGNB_ProfileMusicQualityHigh">Hoch (600–800 px)</string>
+    <string name="CGNB_ProfileMusicCoverSize">Cover-Größe</string>
+    <string name="CGNB_ProfileMusicCoverShape">Cover-Form</string>
+    <string name="CGNB_ProfileMusicShapeSquare">Quadratisch</string>
+    <string name="CGNB_ProfileMusicShapeRounded">Abgerundet</string>
+    <string name="CGNB_ProfileMusicShapeCircle">Kreis</string>
+    <string name="CGNB_ProfileMusicApplyPlaylists">Auf Wiedergabelisten anwenden</string>
+    <string name="CGNB_ProfileMusicApplyPlaylistsDesc">Gleiche Cover-Quelle und Qualität in Wiedergabelisten und Player nutzen</string>
+    <string name="CGNB_ProfileMusicShowDuration">Dauer anzeigen</string>
+    <string name="CGNB_ProfileMusicShowDurationDesc">Titeldauer in der Profil-Player-Karte anzeigen</string>
+    <string name="CGNB_ProfileMusicShowProgress">Fortschrittsbalken anzeigen</string>
+    <string name="CGNB_ProfileMusicShowProgressDesc">Wiedergabefortschritt in der Profil-Player-Karte anzeigen</string>
+    <string name="CGNB_ProfileMusicDesc">Änderungen gelten beim nächsten Öffnen eines Profils. „Nur Datei &amp; Telegram“ vermeidet externe iTunes-Abfragen.</string>
 </resources>

@@ -1828,6 +1828,15 @@ public class PushListenerController {
                                     }
                                     SharedConfig.pushStringStatus = "__FIREBASE_FAILED__";
                                     PushListenerController.sendRegistrationToServer(getPushType(), null);
+                                    AndroidUtilities.runOnUIThread(() -> {
+                                        ApplicationLoader.startPushService();
+                                        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                                            if (UserConfig.getInstance(a).isClientActivated()) {
+                                                ConnectionsManager cm = ConnectionsManager.getInstance(a);
+                                                cm.setPushConnectionEnabled(cm.isPushConnectionEnabled());
+                                            }
+                                        }
+                                    });
                                     return;
                                 }
                                 String token = task.getResult();

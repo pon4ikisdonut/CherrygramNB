@@ -136,6 +136,7 @@ import java.util.concurrent.TimeUnit;
 import uz.unnarsx.cherrygram.core.configs.CherrygramAppearanceConfig;
 import uz.unnarsx.cherrygram.core.helpers.SleepHelper;
 import uz.unnarsx.cherrygram.core.configs.CherrygramCoreConfig;
+import uz.unnarsx.cherrygram.profile.ProfileMusicCoverHelper;
 
 public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.NotificationCenterDelegate, DownloadController.FileDownloadProgressListener {
 
@@ -2377,18 +2378,29 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         if (animated) {
             coverContainer.switchImageViews();
         }
-        if (audioInfo != null && audioInfo.getCover() != null) {
-            imageView.setImageBitmap(audioInfo.getCover());
+        final boolean useNB = ProfileMusicCoverHelper.applyToPlaylists();
+        final boolean preferOnline = useNB
+            && ProfileMusicCoverHelper.getCoverSource() == uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig.PROFILE_MUSIC_SOURCE_ONLINE_FIRST;
+        final Bitmap embeddedCover = audioInfo != null
+            ? (useNB ? ProfileMusicCoverHelper.getPreferredEmbeddedCover(audioInfo) : audioInfo.getCover())
+            : null;
+        if (embeddedCover != null && !preferOnline) {
+            imageView.setImageBitmap(embeddedCover);
             currentFile = null;
             currentAudioFinishedLoading = true;
         } else {
             TLRPC.Document document = messageObject.getDocument();
             currentFile = FileLoader.getAttachFileName(document);
-            currentAudioFinishedLoading = false;
-            String artworkUrl = messageObject.getArtworkUrl(false);
+            currentAudioFinishedLoading = embeddedCover != null;
+            String artworkUrl = ProfileMusicCoverHelper.getLargeArtworkUrl(messageObject);
             final ImageLocation thumbImageLocation = getArtworkThumbImageLocation(messageObject);
             if (!TextUtils.isEmpty(artworkUrl)) {
-                imageView.setImage(ImageLocation.getForPath(artworkUrl), null, thumbImageLocation, null, null, 0, 1, messageObject);
+                android.graphics.drawable.Drawable fallback = embeddedCover != null
+                    ? new android.graphics.drawable.BitmapDrawable(imageView.getResources(), embeddedCover)
+                    : null;
+                imageView.setImage(ImageLocation.getForPath(artworkUrl), null, thumbImageLocation, null, fallback, null, 0, 1, messageObject);
+            } else if (embeddedCover != null) {
+                imageView.setImageBitmap(embeddedCover);
             } else if (thumbImageLocation != null) {
                 imageView.setImage(null, null, thumbImageLocation, null, null, 0, 1, messageObject);
             } else {
@@ -2399,19 +2411,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
     }
 
     private ImageLocation getArtworkThumbImageLocation(MessageObject messageObject) {
-        final TLRPC.Document document = messageObject.getDocument();
-        TLRPC.PhotoSize thumb = document != null ? FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 360) : null;
-        if (!(thumb instanceof TLRPC.TL_photoSize) && !(thumb instanceof TLRPC.TL_photoSizeProgressive)) {
-            thumb = null;
-        }
-        if (thumb != null) {
-            return ImageLocation.getForDocument(thumb, document);
-        }
-        final String smallArtworkUrl = messageObject.getArtworkUrl(true);
-        if (smallArtworkUrl != null) {
-            return ImageLocation.getForPath(smallArtworkUrl);
-        }
-        return null;
+        return ProfileMusicCoverHelper.getArtworkThumbImageLocation(messageObject);
     }
 
     private void preloadNeighboringThumbs() {

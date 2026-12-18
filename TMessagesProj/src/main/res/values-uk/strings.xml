@@ -350,4 +350,27 @@
     <string name="CGNB_DialogAutoresponderText">Текст автовідповідача</string>
     <string name="CGNB_PinSet">PIN встановлено: %1$s</string>
     <string name="CGNB_BasedOnCherrygram">На основі Cherrygram</string>
+    <string name="CGNB_HeaderProfileMusic">Музика в профілі та обкладинки</string>
+    <string name="CGNB_ProfileMusicShowCover">Показувати обкладинку треку</string>
+    <string name="CGNB_ProfileMusicShowCoverDesc">Відображати прев\'ю альбому в картці треку в профілі</string>
+    <string name="CGNB_ProfileMusicCoverSource">Джерело обкладинок</string>
+    <string name="CGNB_ProfileMusicSourceAuto">Авто (файл → Telegram → iTunes)</string>
+    <string name="CGNB_ProfileMusicSourceLocal">Лише файл і Telegram</string>
+    <string name="CGNB_ProfileMusicSourceOnlineFirst">Спочатку онлайн-обкладинка (iTunes)</string>
+    <string name="CGNB_ProfileMusicCoverQuality">Якість обкладинки</string>
+    <string name="CGNB_ProfileMusicQualityLow">Низька (100–120 px)</string>
+    <string name="CGNB_ProfileMusicQualityMedium">Середня (360 px)</string>
+    <string name="CGNB_ProfileMusicQualityHigh">Висока (600–800 px)</string>
+    <string name="CGNB_ProfileMusicCoverSize">Розмір обкладинки</string>
+    <string name="CGNB_ProfileMusicCoverShape">Форма обкладинки</string>
+    <string name="CGNB_ProfileMusicShapeSquare">Квадрат</string>
+    <string name="CGNB_ProfileMusicShapeRounded">Заокруглена</string>
+    <string name="CGNB_ProfileMusicShapeCircle">Коло</string>
+    <string name="CGNB_ProfileMusicApplyPlaylists">Застосовувати до плейлистів</string>
+    <string name="CGNB_ProfileMusicApplyPlaylistsDesc">Використовувати обране джерело та якість обкладинок у плейлисті й плеєрі</string>
+    <string name="CGNB_ProfileMusicShowDuration">Показувати тривалість</string>
+    <string name="CGNB_ProfileMusicShowDurationDesc">Відображати тривалість треку в картці профілю</string>
+    <string name="CGNB_ProfileMusicShowProgress">Показувати смугу прогресу</string>
+    <string name="CGNB_ProfileMusicShowProgressDesc">Відображати індикатор відтворення в картці профілю</string>
+    <string name="CGNB_ProfileMusicDesc">Зміни застосовуються під час наступного відкриття профілю. Режим «Лише файл і Telegram» вимикає зовнішні запити до iTunes.</string>
 </resources>

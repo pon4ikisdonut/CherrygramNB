@@ -128,6 +128,20 @@ enum class BadgeHelper {
             return "#%06X, %d".format(rgb, alpha)
         }
 
+        const val BADGE_NONE = 0
+        const val BADGE_OWNER = 1
+        const val BADGE_DONATOR = 2
+
+        @JvmStatic
+        fun getCherrygramBadgeKind(user: TLRPC.User?): Int {
+            if (user == null || HiddenUsers.mode(user.id) != HiddenUsers.VISIBLE) return BADGE_NONE
+            return when {
+                user.id == Constants.Cherrygram_Owner -> BADGE_OWNER
+                DonatesManager.didUserDonate(user.id) -> BADGE_DONATOR
+                else -> BADGE_NONE
+            }
+        }
+
         @JvmStatic
         fun getCherrygramStatusId(user: TLRPC.User?): Long {
             if (user == null || HiddenUsers.mode(user.id) != HiddenUsers.VISIBLE || ClientBadges.color(user.id) != 0) return 0L

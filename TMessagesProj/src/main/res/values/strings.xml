@@ -12298,4 +12298,27 @@
     <string name="AdsInfoCompactLaunchText">Anyone can launch ads — even with minimal budgets.</string>
     <string name="AdsInfoCompactButton">Launch your Ad</string>
     <string name="CGNB_BasedOnCherrygram">Based on Cherrygram</string>
+    <string name="CGNB_HeaderProfileMusic">Profile Music &amp; Covers</string>
+    <string name="CGNB_ProfileMusicShowCover">Show Track Cover</string>
+    <string name="CGNB_ProfileMusicShowCoverDesc">Display album artwork in the profile player card</string>
+    <string name="CGNB_ProfileMusicCoverSource">Cover Source</string>
+    <string name="CGNB_ProfileMusicSourceAuto">Auto (Embedded → Telegram → iTunes)</string>
+    <string name="CGNB_ProfileMusicSourceLocal">Local &amp; Telegram only</string>
+    <string name="CGNB_ProfileMusicSourceOnlineFirst">Online artwork (iTunes) first</string>
+    <string name="CGNB_ProfileMusicCoverQuality">Cover Quality</string>
+    <string name="CGNB_ProfileMusicQualityLow">Low (100–120 px)</string>
+    <string name="CGNB_ProfileMusicQualityMedium">Medium (360 px)</string>
+    <string name="CGNB_ProfileMusicQualityHigh">High (600–800 px)</string>
+    <string name="CGNB_ProfileMusicCoverSize">Cover Size</string>
+    <string name="CGNB_ProfileMusicCoverShape">Cover Shape</string>
+    <string name="CGNB_ProfileMusicShapeSquare">Square</string>
+    <string name="CGNB_ProfileMusicShapeRounded">Rounded</string>
+    <string name="CGNB_ProfileMusicShapeCircle">Circle</string>
+    <string name="CGNB_ProfileMusicApplyPlaylists">Apply to Playlists</string>
+    <string name="CGNB_ProfileMusicApplyPlaylistsDesc">Use the same cover source and quality in playlist sheets and player</string>
+    <string name="CGNB_ProfileMusicShowDuration">Show Duration</string>
+    <string name="CGNB_ProfileMusicShowDurationDesc">Show track duration in the profile player card</string>
+    <string name="CGNB_ProfileMusicShowProgress">Show Progress Bar</string>
+    <string name="CGNB_ProfileMusicShowProgressDesc">Show playback progress bar in the profile player card</string>
+    <string name="CGNB_ProfileMusicDesc">Changes apply the next time you open or return to a profile. Local &amp; Telegram only avoids external artwork lookups.</string>
 </resources>

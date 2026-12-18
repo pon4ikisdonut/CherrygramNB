@@ -43,6 +43,7 @@ import org.telegram.ui.Components.CheckBox2;
 import org.telegram.ui.Components.DotDividerSpan;
 import org.telegram.ui.Components.FlickerLoadingView;
 import org.telegram.ui.Components.LayoutHelper;
+import uz.unnarsx.cherrygram.profile.ProfileMusicCoverHelper;
 import org.telegram.ui.Components.MediaActionDrawable;
 import org.telegram.ui.Components.RadialProgress2;
 import org.telegram.ui.Components.RecyclerListView;
@@ -273,26 +274,7 @@ public class SharedAudioCell extends FrameLayout implements DownloadController.F
     public void setMessageObject(MessageObject messageObject, boolean divider) {
         needDivider = divider;
         currentMessageObject = messageObject;
-        final TLRPC.Document document = messageObject.getDocument();
-        final TLRPC.PhotoSize thumb = document != null ? FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 360) : null;
-        if (thumb instanceof TLRPC.TL_photoSize || thumb instanceof TLRPC.TL_photoSizeProgressive) {
-            radialProgress.setImageOverlay(thumb, document, messageObject);
-        } else {
-            Bitmap cover = null;
-            if (messageObject.audioCover != null) {
-                cover = messageObject.audioCover;
-            }
-            if (cover != null) {
-                radialProgress.setImageOverlay(cover);
-            } else {
-                final String artworkUrl = messageObject.getArtworkUrl(true);
-                if (!TextUtils.isEmpty(artworkUrl)) {
-                    radialProgress.setImageOverlay(artworkUrl);
-                } else {
-                    radialProgress.setImageOverlay(null, null, null);
-                }
-            }
-        }
+        ProfileMusicCoverHelper.bindPlaylistCellCover(radialProgress, messageObject, 360);
         updateButtonState(false, false);
         requestLayout();
     }

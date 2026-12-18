@@ -66,6 +66,7 @@ import org.telegram.ui.Stories.recorder.HintView2;
 import java.util.ArrayList;
 
 import uz.unnarsx.cherrygram.core.CherrygramLogger;
+import uz.unnarsx.cherrygram.core.ClientBadgeInfoSheet;
 import uz.unnarsx.cherrygram.core.configs.CherrygramAppearanceConfig;
 import uz.unnarsx.cherrygram.donates.BadgeHelper;
 import uz.unnarsx.cherrygram.donates.DonatesManager;
@@ -331,25 +332,7 @@ public class ProfileActivityHelper extends BaseController {
 
             nameTextView.setRightDrawable2OnClick(v -> {
                 TLRPC.Document document = AnimatedEmojiDrawable.findDocument(currentAccount, emojiDocumentId);
-                SpannableStringBuilder stringBuilder = new SpannableStringBuilder(AndroidUtilities.replaceTags(formatString(R.string.DP_Donate_Bulletin, UserObject.getUserName(user))));
-
-                BulletinFactory.of(profileActivity).createDonatesBulletin(
-                        document,
-                        stringBuilder,
-                        getString(R.string.LearnMore),
-                        Bulletin.DURATION_PROLONG,
-                        () -> CherrygramPreferencesNavigator.INSTANCE.createDonate(profileActivity)
-                ).show();
-                showDonatorHint(
-                        profileActivity,
-                        nameTextView,
-                        peerColor,
-                        avatarContainer2,
-                        extraHeight,
-                        currentExpanAnimatorFracture,
-                        expandAnimatorValues,
-                        user
-                );
+                ClientBadgeInfoSheet.showForCherrygramStatus(profileActivity, user, document);
             });
         }
     }

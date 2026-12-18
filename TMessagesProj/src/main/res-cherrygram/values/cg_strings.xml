@@ -609,6 +609,22 @@
 
     <string name="DP_Donate_Bulletin">**%s** supported **Cherrygram\'s** development!</string>
 
+    <string name="CGNB_BadgeDeveloperTitle">CherrygramNB Developer</string>
+    <string name="CGNB_BadgeDeveloperDesc">**%s** is a developer or administrator of **CherrygramNB**.</string>
+    <string name="CGNB_BadgeDeveloperChannelTitle">CherrygramNB Official Channel</string>
+    <string name="CGNB_BadgeDeveloperChannelDesc">**%s** is an official or administrative channel of **CherrygramNB**.</string>
+    <string name="CGNB_BadgeSupporterTitle">CherrygramNB Supporter</string>
+    <string name="CGNB_BadgeSupporterDesc">**%s** supported the development of **CherrygramNB**.</string>
+    <string name="CGNB_BadgeSupporterChannelTitle">CherrygramNB Supporter Channel</string>
+    <string name="CGNB_BadgeSupporterChannelDesc">**%s** is a supporter channel of **CherrygramNB**.</string>
+    <string name="CGNB_BadgeCgOwnerTitle">Cherrygram Owner</string>
+    <string name="CGNB_BadgeCgOwnerDesc">**%s** is the creator of the original **Cherrygram** client.</string>
+    <string name="CGNB_BadgeCgSupporterTitle">Cherrygram Supporter</string>
+    <string name="CGNB_BadgeCgSupporterDesc">**%s** supported the development of **Cherrygram**.</string>
+    <string name="CGNB_BadgeLocalNote">This badge is visible only inside CherrygramNB and does not grant extra permissions in Telegram.</string>
+    <string name="CGNB_BadgeOpenChannel">Open @CherrygramNB</string>
+    <string name="CGNB_BadgeSupportProject">Support CherrygramNB</string>
+
     <string name="DP_Support">Like Cherrygram? Support it!</string>
     <string name="DP_SupportOptions">Support options</string>
     <string name="CG_Donate_Stars">Support with Stars or Gifts</string>

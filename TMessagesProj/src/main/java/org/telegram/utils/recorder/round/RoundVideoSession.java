@@ -26,6 +26,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import uz.unnarsx.cherrygram.camera.CameraXController;
+import uz.unnarsx.cherrygram.camera.CameraXUtils;
 import uz.unnarsx.cherrygram.camera.CherryZoomSliderView;
 import uz.unnarsx.cherrygram.chats.AudioEnhance;
 import uz.unnarsx.cherrygram.core.configs.CherrygramChatsConfig;
@@ -640,7 +641,7 @@ public final class RoundVideoSession {
                 + ", facing=" + requestedFacing
                 + ", maxDurationMs=" + maximumDurationMs);
 
-        if (builder.useCameraX) {
+        if (builder.useCameraX && CameraXUtils.isCameraXSupported()) {
             cameraController = new RoundVideoCameraXController(
                     this.context,
                     previewView,

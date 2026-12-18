@@ -51,6 +51,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Stack;
 
+import uz.unnarsx.cherrygram.core.ClientBadges;
+
 public class SimpleTextView extends View implements Drawable.Callback {
 
     private float layoutX, layoutY;
@@ -1338,6 +1340,46 @@ public class SimpleTextView extends View implements Drawable.Callback {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        if (clientBadgeClickListener != null && layout != null && !maybeClick && !maybeClick2) {
+            float maxRight = (rightDrawableOnClickListener != null && rightDrawable != null && !rightDrawable.getBounds().isEmpty())
+                    ? (rightDrawable.getBounds().left - dp(1) - layoutX)
+                    : Float.POSITIVE_INFINITY;
+            int action = event.getAction();
+            if (action == MotionEvent.ACTION_DOWN) {
+                long badgeId = ClientBadges.findBadgePeerAt(layout, event.getX() - layoutX, event.getY() - layoutY, dp(5), maxRight);
+                if (badgeId != 0) {
+                    maybeClickClientBadge = true;
+                    clickedClientBadgeId = badgeId;
+                    touchDownX = event.getX();
+                    touchDownY = event.getY();
+                    if (getParent() != null) {
+                        getParent().requestDisallowInterceptTouchEvent(true);
+                    }
+                    return true;
+                }
+            } else if (action == MotionEvent.ACTION_MOVE && maybeClickClientBadge) {
+                if (Math.abs(event.getX() - touchDownX) >= AndroidUtilities.touchSlop || Math.abs(event.getY() - touchDownY) >= AndroidUtilities.touchSlop) {
+                    maybeClickClientBadge = false;
+                    clickedClientBadgeId = 0;
+                    if (getParent() != null) {
+                        getParent().requestDisallowInterceptTouchEvent(false);
+                    }
+                } else {
+                    return true;
+                }
+            } else if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) && maybeClickClientBadge) {
+                long badgeId = clickedClientBadgeId;
+                maybeClickClientBadge = false;
+                clickedClientBadgeId = 0;
+                if (getParent() != null) {
+                    getParent().requestDisallowInterceptTouchEvent(false);
+                }
+                if (action == MotionEvent.ACTION_UP && badgeId != 0) {
+                    clientBadgeClickListener.onBadgeClick(badgeId);
+                    return true;
+                }
+            }
+        }
         if (rightDrawableOnClickListener != null && rightDrawable != null && !maybeClick2) {
             AndroidUtilities.rectTmp.set(rightDrawableX - dp(16), rightDrawableY - dp(16), rightDrawableX + dp(16), rightDrawableY + dp(16));
             if (event.getAction() == MotionEvent.ACTION_DOWN && AndroidUtilities.rectTmp.contains((int) event.getX(), (int) event.getY())) {
@@ -1412,9 +1454,16 @@ public class SimpleTextView extends View implements Drawable.Callback {
     /** Cherrygram start */
     private OnClickListener rightDrawable2OnClickListener;
     private boolean maybeClick2;
+    private ClientBadges.OnBadgeClickListener clientBadgeClickListener;
+    private boolean maybeClickClientBadge;
+    private long clickedClientBadgeId;
 
     public void setRightDrawable2OnClick(OnClickListener onClickListener) {
         rightDrawable2OnClickListener = onClickListener;
+    }
+
+    public void setOnClientBadgeClickListener(ClientBadges.OnBadgeClickListener listener) {
+        clientBadgeClickListener = listener;
     }
     /** Cherrygram finish */
 

@@ -599,6 +599,22 @@
 
     <string name="DP_Donate_Bulletin">**%s** поддержал(а) разработку **Cherrygram**!</string>
 
+    <string name="CGNB_BadgeDeveloperTitle">Разработчик CherrygramNB</string>
+    <string name="CGNB_BadgeDeveloperDesc">**%s** является администратором или разработчиком клиента **CherrygramNB**.</string>
+    <string name="CGNB_BadgeDeveloperChannelTitle">Официальный канал CherrygramNB</string>
+    <string name="CGNB_BadgeDeveloperChannelDesc">**%s** — официальный или административный канал **CherrygramNB**.</string>
+    <string name="CGNB_BadgeSupporterTitle">Спонсор CherrygramNB</string>
+    <string name="CGNB_BadgeSupporterDesc">**%s** поддержал(а) разработку **CherrygramNB**.</string>
+    <string name="CGNB_BadgeSupporterChannelTitle">Канал спонсора CherrygramNB</string>
+    <string name="CGNB_BadgeSupporterChannelDesc">**%s** — канал спонсора или партнёра **CherrygramNB**.</string>
+    <string name="CGNB_BadgeCgOwnerTitle">Владелец Cherrygram</string>
+    <string name="CGNB_BadgeCgOwnerDesc">**%s** — создатель оригинального клиента **Cherrygram**.</string>
+    <string name="CGNB_BadgeCgSupporterTitle">Спонсор Cherrygram</string>
+    <string name="CGNB_BadgeCgSupporterDesc">**%s** поддержал(а) разработку **Cherrygram**.</string>
+    <string name="CGNB_BadgeLocalNote">Этот значок отображается только в CherrygramNB и не даёт дополнительных прав в Telegram.</string>
+    <string name="CGNB_BadgeOpenChannel">Открыть @CherrygramNB</string>
+    <string name="CGNB_BadgeSupportProject">Поддержать CherrygramNB</string>
+
     <string name="DP_Support">Нравится Cherrygram? Поддержите!</string>
     <string name="DP_SupportOptions">Варианты поддержки</string>
     <string name="CG_Donate_Stars">Поддержать звездами или подарками</string>

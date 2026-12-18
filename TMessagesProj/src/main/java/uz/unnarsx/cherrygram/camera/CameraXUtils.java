@@ -58,7 +58,11 @@ public class CameraXUtils {
     private static final ExecutorService CAMERA_EXECUTOR = Executors.newSingleThreadExecutor();
 
     public static boolean isCameraXSupported() {
-        return SharedConfig.getDevicePerformanceClass() >= SharedConfig.PERFORMANCE_CLASS_AVERAGE;
+        // Upstream's CameraXController and RoundVideoCameraXController are proprietary
+        // and replaced by empty no-op stubs in this repository. Keep CameraX disabled
+        // so round videos, attach camera, QR scanner, and stories use Telegram's
+        // working Camera1/Camera2 implementations instead of silently hanging.
+        return false;
     }
 
     public static boolean isCurrentCameraCameraX() {
@@ -322,6 +326,7 @@ public class CameraXUtils {
     }
 
     public static void loadCameraXSizes() {
+        if (!isCameraXSupported()) return;
         loadCameraXSizesInternal(0);
     }
 

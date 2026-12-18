@@ -450,6 +450,10 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         tabsWithIgnoreClick.add(v);
     }
 
+    public void clearTabsToIgnoreClick() {
+        tabsWithIgnoreClick.clear();
+    }
+
     private final BoolAnimator animatorIsScaled = new BoolAnimator(0, (a, factor, c, g) -> {
         setScaleX(lerp(1, 1.019f, factor));
         setScaleY(lerp(1, 1.019f, factor));

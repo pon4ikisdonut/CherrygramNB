@@ -423,6 +423,13 @@ public class ApplicationLoader extends Application {
         NotificationCenter.sanitize();
     });
 
+    public static boolean shouldEnableBackgroundPush() {
+        return isStandaloneBuild()
+                || (applicationInited && !hasPlayServices)
+                || "__FIREBASE_FAILED__".equals(SharedConfig.pushStringStatus)
+                || "__NO_GOOGLE_PLAY_SERVICES__".equals(SharedConfig.pushStringStatus);
+    }
+
     public static void startPushService() {
         if (applicationContext == null) {
             return;
@@ -437,13 +444,19 @@ public class ApplicationLoader extends Application {
         if (preferences.contains("pushService")) {
             enabled = preferences.getBoolean("pushService", true);
         } else {
-            enabled = MessagesController.getMainSettings(UserConfig.selectedAccount).getBoolean("keepAliveService", false);
+            enabled = MessagesController.getMainSettings(UserConfig.selectedAccount).getBoolean("keepAliveService", false)
+                    || shouldEnableBackgroundPush();
         }
 
         try {
             if (enabled) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && (CherrygramCoreConfig.INSTANCE.getResidentNotification() || isStandaloneBuild())) {
-                    applicationContext.startForegroundService(new Intent(applicationContext, NotificationsService.class));
+                    try {
+                        applicationContext.startForegroundService(new Intent(applicationContext, NotificationsService.class));
+                    } catch (Throwable e) {
+                        CherrygramLogger.e(e);
+                        KeepAliveJob.startJob();
+                    }
                 } else {
                     applicationContext.startService(new Intent(applicationContext, NotificationsService.class));
                 }
@@ -493,7 +506,7 @@ public class ApplicationLoader extends Application {
         } catch (Exception e) {
             FileLog.e(e);
         }
-        return true;
+        return false;
     }
 
     private static long lastNetworkCheck = -1;

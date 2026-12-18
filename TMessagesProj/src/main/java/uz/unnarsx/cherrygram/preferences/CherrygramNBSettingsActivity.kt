@@ -86,6 +86,16 @@ class CherrygramNBSettingsActivity : BaseCGPreferencesEntry() {
     private val ROW_PROD_AUTORESPONDER_TEXT = 703
     private val ROW_PROD_UNLIMITED_ACCOUNTS = 704
 
+    private val ROW_HEADER_PROFILE_MUSIC = 800
+    private val ROW_PM_SHOW_COVER = 801
+    private val ROW_PM_COVER_SOURCE = 802
+    private val ROW_PM_COVER_QUALITY = 803
+    private val ROW_PM_COVER_SIZE = 804
+    private val ROW_PM_COVER_SHAPE = 805
+    private val ROW_PM_APPLY_PLAYLISTS = 806
+    private val ROW_PM_SHOW_DURATION = 807
+    private val ROW_PM_SHOW_PROGRESS = 808
+
     override fun getTitle(): CharSequence {
         return getString(R.string.CGNB_SettingsTitle)
     }
@@ -410,6 +420,68 @@ class CherrygramNBSettingsActivity : BaseCGPreferencesEntry() {
             ).setChecked(CherrygramNBConfig.unlimitedAccounts)
         )
         items.add(UItem.asShadow(null))
+
+        // 8. Profile Music & Track Covers
+        items.add(UItem.asHeader(getString(R.string.CGNB_HeaderProfileMusic)))
+        items.add(
+            SettingsHelper.asSwitchCG(
+                ROW_PM_SHOW_COVER,
+                getString(R.string.CGNB_ProfileMusicShowCover),
+                getString(R.string.CGNB_ProfileMusicShowCoverDesc)
+            ).setChecked(CherrygramNBConfig.profileMusicShowCover)
+        )
+        if (CherrygramNBConfig.profileMusicShowCover) {
+            items.add(
+                UItem.asButton(
+                    ROW_PM_COVER_SOURCE,
+                    getString(R.string.CGNB_ProfileMusicCoverSource),
+                    profileMusicSourceLabel(CherrygramNBConfig.profileMusicCoverSource)
+                )
+            )
+            items.add(
+                UItem.asButton(
+                    ROW_PM_COVER_QUALITY,
+                    getString(R.string.CGNB_ProfileMusicCoverQuality),
+                    profileMusicQualityLabel(CherrygramNBConfig.profileMusicCoverQuality)
+                )
+            )
+            items.add(
+                UItem.asButton(
+                    ROW_PM_COVER_SIZE,
+                    getString(R.string.CGNB_ProfileMusicCoverSize),
+                    "${CherrygramNBConfig.profileMusicCoverSize} dp"
+                )
+            )
+            items.add(
+                UItem.asButton(
+                    ROW_PM_COVER_SHAPE,
+                    getString(R.string.CGNB_ProfileMusicCoverShape),
+                    profileMusicShapeLabel(CherrygramNBConfig.profileMusicCoverShape)
+                )
+            )
+        }
+        items.add(
+            SettingsHelper.asSwitchCG(
+                ROW_PM_APPLY_PLAYLISTS,
+                getString(R.string.CGNB_ProfileMusicApplyPlaylists),
+                getString(R.string.CGNB_ProfileMusicApplyPlaylistsDesc)
+            ).setChecked(CherrygramNBConfig.profileMusicApplyToPlaylists)
+        )
+        items.add(
+            SettingsHelper.asSwitchCG(
+                ROW_PM_SHOW_DURATION,
+                getString(R.string.CGNB_ProfileMusicShowDuration),
+                getString(R.string.CGNB_ProfileMusicShowDurationDesc)
+            ).setChecked(CherrygramNBConfig.profileMusicShowDuration)
+        )
+        items.add(
+            SettingsHelper.asSwitchCG(
+                ROW_PM_SHOW_PROGRESS,
+                getString(R.string.CGNB_ProfileMusicShowProgress),
+                getString(R.string.CGNB_ProfileMusicShowProgressDesc)
+            ).setChecked(CherrygramNBConfig.profileMusicShowProgress)
+        )
+        items.add(UItem.asShadow(getString(R.string.CGNB_ProfileMusicDesc)))
     }
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
@@ -624,7 +696,92 @@ class CherrygramNBSettingsActivity : BaseCGPreferencesEntry() {
                 CherrygramNBConfig.unlimitedAccounts = !CherrygramNBConfig.unlimitedAccounts
                 SettingsHelper.updateCheckState(view, CherrygramNBConfig.unlimitedAccounts)
             }
+            ROW_PM_SHOW_COVER -> {
+                CherrygramNBConfig.profileMusicShowCover = !CherrygramNBConfig.profileMusicShowCover
+                SettingsHelper.updateCheckState(view, CherrygramNBConfig.profileMusicShowCover)
+                updateRows(true)
+            }
+            ROW_PM_COVER_SOURCE -> {
+                val options = arrayOf<CharSequence>(
+                    getString(R.string.CGNB_ProfileMusicSourceAuto),
+                    getString(R.string.CGNB_ProfileMusicSourceLocal),
+                    getString(R.string.CGNB_ProfileMusicSourceOnlineFirst)
+                )
+                showSelectionDialog(getString(R.string.CGNB_ProfileMusicCoverSource), options) { index ->
+                    CherrygramNBConfig.profileMusicCoverSource = index
+                    updateRows(true)
+                }
+            }
+            ROW_PM_COVER_QUALITY -> {
+                val options = arrayOf<CharSequence>(
+                    getString(R.string.CGNB_ProfileMusicQualityLow),
+                    getString(R.string.CGNB_ProfileMusicQualityMedium),
+                    getString(R.string.CGNB_ProfileMusicQualityHigh)
+                )
+                showSelectionDialog(getString(R.string.CGNB_ProfileMusicCoverQuality), options) { index ->
+                    CherrygramNBConfig.profileMusicCoverQuality = index
+                    updateRows(true)
+                }
+            }
+            ROW_PM_COVER_SIZE -> {
+                val sizes = intArrayOf(40, 48, 56, 64)
+                val options = Array<CharSequence>(sizes.size) { "${sizes[it]} dp" }
+                showSelectionDialog(getString(R.string.CGNB_ProfileMusicCoverSize), options) { index ->
+                    CherrygramNBConfig.profileMusicCoverSize = sizes[index]
+                    updateRows(true)
+                }
+            }
+            ROW_PM_COVER_SHAPE -> {
+                val options = arrayOf<CharSequence>(
+                    getString(R.string.CGNB_ProfileMusicShapeSquare),
+                    getString(R.string.CGNB_ProfileMusicShapeRounded),
+                    getString(R.string.CGNB_ProfileMusicShapeCircle)
+                )
+                showSelectionDialog(getString(R.string.CGNB_ProfileMusicCoverShape), options) { index ->
+                    CherrygramNBConfig.profileMusicCoverShape = index
+                    updateRows(true)
+                }
+            }
+            ROW_PM_APPLY_PLAYLISTS -> {
+                CherrygramNBConfig.profileMusicApplyToPlaylists = !CherrygramNBConfig.profileMusicApplyToPlaylists
+                SettingsHelper.updateCheckState(view, CherrygramNBConfig.profileMusicApplyToPlaylists)
+            }
+            ROW_PM_SHOW_DURATION -> {
+                CherrygramNBConfig.profileMusicShowDuration = !CherrygramNBConfig.profileMusicShowDuration
+                SettingsHelper.updateCheckState(view, CherrygramNBConfig.profileMusicShowDuration)
+            }
+            ROW_PM_SHOW_PROGRESS -> {
+                CherrygramNBConfig.profileMusicShowProgress = !CherrygramNBConfig.profileMusicShowProgress
+                SettingsHelper.updateCheckState(view, CherrygramNBConfig.profileMusicShowProgress)
+            }
         }
+    }
+
+    private fun profileMusicSourceLabel(value: Int): String = when (value) {
+        CherrygramNBConfig.PROFILE_MUSIC_SOURCE_LOCAL_ONLY -> getString(R.string.CGNB_ProfileMusicSourceLocal)
+        CherrygramNBConfig.PROFILE_MUSIC_SOURCE_ONLINE_FIRST -> getString(R.string.CGNB_ProfileMusicSourceOnlineFirst)
+        else -> getString(R.string.CGNB_ProfileMusicSourceAuto)
+    }
+
+    private fun profileMusicQualityLabel(value: Int): String = when (value) {
+        CherrygramNBConfig.PROFILE_MUSIC_QUALITY_LOW -> getString(R.string.CGNB_ProfileMusicQualityLow)
+        CherrygramNBConfig.PROFILE_MUSIC_QUALITY_MEDIUM -> getString(R.string.CGNB_ProfileMusicQualityMedium)
+        else -> getString(R.string.CGNB_ProfileMusicQualityHigh)
+    }
+
+    private fun profileMusicShapeLabel(value: Int): String = when (value) {
+        CherrygramNBConfig.PROFILE_MUSIC_SHAPE_SQUARE -> getString(R.string.CGNB_ProfileMusicShapeSquare)
+        CherrygramNBConfig.PROFILE_MUSIC_SHAPE_CIRCLE -> getString(R.string.CGNB_ProfileMusicShapeCircle)
+        else -> getString(R.string.CGNB_ProfileMusicShapeRounded)
+    }
+
+    private fun showSelectionDialog(title: String, items: Array<CharSequence>, onSelect: (Int) -> Unit) {
+        val ctx = context ?: return
+        AlertDialog.Builder(ctx, resourceProvider)
+            .setTitle(title)
+            .setItems(items) { _, which -> onSelect(which) }
+            .setNegativeButton(LocaleController.getString("Cancel", R.string.Cancel), null)
+            .show()
     }
 
     private fun refreshHiddenUsers() {

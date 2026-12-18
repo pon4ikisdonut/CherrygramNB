@@ -40,6 +40,7 @@ import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 
 import org.telegram.messenger.AndroidUtilities;
+import uz.unnarsx.cherrygram.core.ClientBadgeInfoSheet;
 import uz.unnarsx.cherrygram.core.ClientBadges;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ChatObject;
@@ -403,6 +404,11 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                 dp(12)
         );
         titleTextView.setScrollNonFitText(isCentered());
+        titleTextView.setOnClientBadgeClickListener(dialogId -> {
+            if (parentFragment != null) {
+                ClientBadgeInfoSheet.show(parentFragment, dialogId);
+            }
+        });
         addView(titleTextView);
 
         if (useAnimatedSubtitle()) {

@@ -3371,9 +3371,10 @@ public class NotificationsController extends BaseController implements Notificat
 
     private void scheduleNotificationRepeat() {
         try {
-            Intent intent = new Intent(ApplicationLoader.applicationContext, NotificationRepeat.class);
+            Intent intent = new Intent(ApplicationLoader.applicationContext, AppStartReceiver.class);
+            intent.setAction(AppStartReceiver.ACTION_REPEAT_NOTIFICATION);
             intent.putExtra("currentAccount", currentAccount);
-            PendingIntent pintent = PendingIntent.getService(ApplicationLoader.applicationContext, 0, intent, PendingIntent.FLAG_MUTABLE);
+            PendingIntent pintent = PendingIntent.getBroadcast(ApplicationLoader.applicationContext, currentAccount, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             SharedPreferences preferences = getAccountInstance().getNotificationsSettings();
             int minutes = preferences.getInt("repeat_messages", 60);
             if (minutes > 0 && personalCount > 0) {
@@ -4510,7 +4511,7 @@ public class NotificationsController extends BaseController implements Notificat
                 notifyDisabled = true;
             }
 
-            if (CherrygramCoreConfig.INSTANCE.getSilenceNonContacts() && getContactsController().contactsDict.get(userId) == null) {
+            if (CherrygramCoreConfig.INSTANCE.getSilenceNonContacts() && userId != 0 && chatId == 0 && getContactsController().contactsDict.get(userId) == null) {
                 notifyDisabled = true;
             }
 
@@ -5551,27 +5552,30 @@ public class NotificationsController extends BaseController implements Notificat
                                     if (!blurredAttach.exists()) {
                                         try {
                                             Bitmap bitmap = BitmapFactory.decodeFile(attach.getAbsolutePath());
+                                            if (bitmap != null) {
+                                                int origW = bitmap.getWidth();
+                                                int origH = bitmap.getHeight();
+                                                Bitmap blurBitmap = Utilities.stackBlurBitmapMax(bitmap);
+                                                bitmap.recycle();
 
-                                            Bitmap blurBitmap = Utilities.stackBlurBitmapMax(bitmap);
-                                            bitmap.recycle();
+                                                Bitmap scaledBitmap = Bitmap.createScaledBitmap(blurBitmap, origW, origH, true);
+                                                Utilities.stackBlurBitmap(scaledBitmap, 5);
+                                                blurBitmap.recycle();
 
-                                            Bitmap scaledBitmap = Bitmap.createScaledBitmap(blurBitmap, bitmap.getWidth(), bitmap.getHeight(), true);
-                                            Utilities.stackBlurBitmap(scaledBitmap, 5);
-                                            blurBitmap.recycle();
+                                                Canvas canvas = new Canvas(scaledBitmap);
+                                                int sColor = Color.WHITE;
+                                                mediaSpoilerEffect.setColor(ColorUtils.setAlphaComponent(sColor, (int) (Color.alpha(sColor) * 0.325f)));
+                                                mediaSpoilerEffect.setBounds(0, 0, scaledBitmap.getWidth(), scaledBitmap.getHeight());
+                                                mediaSpoilerEffect.draw(canvas);
 
-                                            Canvas canvas = new Canvas(scaledBitmap);
-                                            int sColor = Color.WHITE;
-                                            mediaSpoilerEffect.setColor(ColorUtils.setAlphaComponent(sColor, (int) (Color.alpha(sColor) * 0.325f)));
-                                            mediaSpoilerEffect.setBounds(0, 0, scaledBitmap.getWidth(), scaledBitmap.getHeight());
-                                            mediaSpoilerEffect.draw(canvas);
+                                                FileOutputStream fos = new FileOutputStream(blurredAttach);
+                                                scaledBitmap.compress(Bitmap.CompressFormat.JPEG, 100, fos);
+                                                fos.close();
 
-                                            FileOutputStream fos = new FileOutputStream(blurredAttach);
-                                            scaledBitmap.compress(Bitmap.CompressFormat.JPEG, 100, fos);
-                                            fos.close();
+                                                scaledBitmap.recycle();
 
-                                            scaledBitmap.recycle();
-
-                                            attach = blurredAttach;
+                                                attach = blurredAttach;
+                                            }
                                         } catch (Exception e) {
                                             FileLog.e(e);
                                         }

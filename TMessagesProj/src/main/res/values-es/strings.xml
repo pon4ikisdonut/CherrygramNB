@@ -1390,4 +1390,27 @@
     <string name="CGNB_DialogAutoresponderText">Mensaje de contestador automático</string>
     <string name="CGNB_PinSet">PIN establecido: %1$s</string>
     <string name="CGNB_BasedOnCherrygram">Basado en Cherrygram</string>
+    <string name="CGNB_HeaderProfileMusic">Música de perfil y portadas</string>
+    <string name="CGNB_ProfileMusicShowCover">Mostrar portada</string>
+    <string name="CGNB_ProfileMusicShowCoverDesc">Mostrar la carátula del álbum en la tarjeta de música del perfil</string>
+    <string name="CGNB_ProfileMusicCoverSource">Fuente de portadas</string>
+    <string name="CGNB_ProfileMusicSourceAuto">Auto (Archivo → Telegram → iTunes)</string>
+    <string name="CGNB_ProfileMusicSourceLocal">Solo archivo y Telegram</string>
+    <string name="CGNB_ProfileMusicSourceOnlineFirst">Portada en línea (iTunes) primero</string>
+    <string name="CGNB_ProfileMusicCoverQuality">Calidad de portada</string>
+    <string name="CGNB_ProfileMusicQualityLow">Baja (100–120 px)</string>
+    <string name="CGNB_ProfileMusicQualityMedium">Media (360 px)</string>
+    <string name="CGNB_ProfileMusicQualityHigh">Alta (600–800 px)</string>
+    <string name="CGNB_ProfileMusicCoverSize">Tamaño de portada</string>
+    <string name="CGNB_ProfileMusicCoverShape">Forma de portada</string>
+    <string name="CGNB_ProfileMusicShapeSquare">Cuadrada</string>
+    <string name="CGNB_ProfileMusicShapeRounded">Redondeada</string>
+    <string name="CGNB_ProfileMusicShapeCircle">Circular</string>
+    <string name="CGNB_ProfileMusicApplyPlaylists">Aplicar a listas de reproducción</string>
+    <string name="CGNB_ProfileMusicApplyPlaylistsDesc">Usar la misma fuente y calidad en listas de reproducción y reproductor</string>
+    <string name="CGNB_ProfileMusicShowDuration">Mostrar duración</string>
+    <string name="CGNB_ProfileMusicShowDurationDesc">Mostrar la duración de la pista en la tarjeta del perfil</string>
+    <string name="CGNB_ProfileMusicShowProgress">Mostrar barra de progreso</string>
+    <string name="CGNB_ProfileMusicShowProgressDesc">Mostrar la barra de reproducción en la tarjeta del perfil</string>
+    <string name="CGNB_ProfileMusicDesc">Los cambios se aplican al volver a abrir un perfil. «Solo archivo y Telegram» evita solicitudes externas a iTunes.</string>
 </resources>

@@ -21,8 +21,6 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.FileLoader;
-import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MessageObject;
@@ -36,6 +34,8 @@ import org.telegram.ui.Components.CombinedDrawable;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.PlayPauseDrawable;
 
+import uz.unnarsx.cherrygram.core.configs.CherrygramNBConfig;
+
 public final class ProfileTrackCell extends FrameLayout implements Theme.Colorable, NotificationCenter.NotificationCenterDelegate {
     private static final int[] EVENTS = {
         NotificationCenter.messagePlayingDidStart, NotificationCenter.messagePlayingPlayStateChanged,
@@ -47,6 +47,7 @@ public final class ProfileTrackCell extends FrameLayout implements Theme.Colorab
     private final int account;
     private final long dialogId;
     private final LinearLayout card;
+    private final LinearLayout metadata;
     private final BackupImageView cover;
     private final TextView title, artist, duration;
     private final ImageView play, next;
@@ -57,6 +58,11 @@ public final class ProfileTrackCell extends FrameLayout implements Theme.Colorab
     private Drawable placeholder;
     private TLRPC.Document first, displayed;
     private Bitmap embeddedCover;
+    private boolean showCover = true;
+    private int coverSizeDp = 48;
+    private int coverRadiusPx = dp(10);
+    private int coverSource = -1;
+    private int coverQuality = -1;
 
     public ProfileTrackCell(Context context, Theme.ResourcesProvider resources, int account, long dialogId, Runnable onPlay) {
         super(context);
@@ -70,10 +76,10 @@ public final class ProfileTrackCell extends FrameLayout implements Theme.Colorab
         addView(card, LayoutHelper.createFrame(MATCH_PARENT, 64, Gravity.TOP, 14, 8, 14, 6));
 
         cover = new BackupImageView(context);
-        cover.setRoundRadius(dp(10));
-        card.addView(cover, LayoutHelper.createLinear(48, 48));
+        cover.setRoundRadius(coverRadiusPx);
+        card.addView(cover, LayoutHelper.createLinear(coverSizeDp, coverSizeDp));
 
-        LinearLayout metadata = new LinearLayout(context);
+        metadata = new LinearLayout(context);
         metadata.setOrientation(LinearLayout.VERTICAL);
         metadata.setPadding(dp(10), 0, dp(8), 0);
         card.addView(metadata, LayoutHelper.createLinear(0, WRAP_CONTENT, 1f));
@@ -113,6 +119,7 @@ public final class ProfileTrackCell extends FrameLayout implements Theme.Colorab
             if (activeTrack() != null) MediaController.getInstance().playNextMessage();
         });
         card.addView(next, LayoutHelper.createLinear(42, 42));
+        applySettings();
         updateColors();
     }
 
@@ -123,6 +130,66 @@ public final class ProfileTrackCell extends FrameLayout implements Theme.Colorab
         view.setEllipsize(TextUtils.TruncateAt.END);
         view.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         return view;
+    }
+
+    private void createPlaceholder() {
+        int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader, resources);
+        Drawable note = getResources().getDrawable(R.drawable.filled_widget_music).mutate();
+        note.setColorFilter(accent, PorterDuff.Mode.SRC_IN);
+        CombinedDrawable fallback = new CombinedDrawable(Theme.createRoundRectDrawable(coverRadiusPx, Theme.multAlpha(accent, .12f)), note);
+        int iconSize = dp(Math.max(20, Math.round(coverSizeDp * 0.54f)));
+        fallback.setIconSize(iconSize, iconSize);
+        placeholder = fallback;
+    }
+
+    private void applySettings() {
+        boolean newShowCover = CherrygramNBConfig.INSTANCE.getProfileMusicShowCover();
+        int newSizeDp = ProfileMusicCoverHelper.getCoverSizeDp();
+        int newRadiusPx = ProfileMusicCoverHelper.getCoverRadiusPx(newSizeDp);
+        int newSource = ProfileMusicCoverHelper.getCoverSource();
+        int newQuality = ProfileMusicCoverHelper.getCoverQuality();
+        boolean showDuration = CherrygramNBConfig.INSTANCE.getProfileMusicShowDuration();
+        boolean showProgress = CherrygramNBConfig.INSTANCE.getProfileMusicShowProgress();
+
+        boolean coverChanged = newShowCover != showCover
+                || newSizeDp != coverSizeDp
+                || newRadiusPx != coverRadiusPx
+                || newSource != coverSource
+                || newQuality != coverQuality;
+
+        showCover = newShowCover;
+        coverSizeDp = newSizeDp;
+        coverRadiusPx = newRadiusPx;
+        coverSource = newSource;
+        coverQuality = newQuality;
+
+        cover.setVisibility(showCover ? VISIBLE : GONE);
+        cover.setRoundRadius(coverRadiusPx);
+        LinearLayout.LayoutParams coverLp = (LinearLayout.LayoutParams) cover.getLayoutParams();
+        int sizePx = dp(coverSizeDp);
+        if (coverLp != null && (coverLp.width != sizePx || coverLp.height != sizePx)) {
+            coverLp.width = sizePx;
+            coverLp.height = sizePx;
+            cover.setLayoutParams(coverLp);
+        }
+
+        FrameLayout.LayoutParams cardLp = (FrameLayout.LayoutParams) card.getLayoutParams();
+        int cardHeightPx = dp(Math.max(64, coverSizeDp + 16));
+        if (cardLp != null && cardLp.height != cardHeightPx) {
+            cardLp.height = cardHeightPx;
+            card.setLayoutParams(cardLp);
+        }
+
+        metadata.setPaddingRelative(showCover ? dp(10) : dp(4), 0, dp(8), 0);
+        duration.setVisibility(showDuration ? VISIBLE : GONE);
+        progress.setVisibility(showProgress ? VISIBLE : GONE);
+
+        if (coverChanged) {
+            createPlaceholder();
+            if (displayed != null) {
+                loadCover();
+            }
+        }
     }
 
     @Override
@@ -141,16 +208,13 @@ public final class ProfileTrackCell extends FrameLayout implements Theme.Colorab
                 Theme.getColor(Theme.key_featuredStickers_addButtonPressed, resources)));
         next.setColorFilter(accent, PorterDuff.Mode.SRC_IN);
         next.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector, resources), 1, dp(20)));
-        Drawable note = getResources().getDrawable(R.drawable.filled_widget_music).mutate();
-        note.setColorFilter(accent, PorterDuff.Mode.SRC_IN);
-        CombinedDrawable fallback = new CombinedDrawable(Theme.createRoundRectDrawable(dp(10), Theme.multAlpha(accent, .12f)), note);
-        fallback.setIconSize(dp(26), dp(26));
-        placeholder = fallback;
+        createPlaceholder();
         if (displayed != null && embeddedCover == null) loadCover();
     }
 
     public void bind(TLRPC.Document track) {
         first = track;
+        applySettings();
         updateState(false);
     }
 
@@ -171,8 +235,9 @@ public final class ProfileTrackCell extends FrameLayout implements Theme.Colorab
         MediaController player = MediaController.getInstance();
         MessageObject active = activeTrack();
         TLRPC.Document document = active == null ? first : active.getDocument();
-        Bitmap embedded = active == null || player.getAudioInfo() == null ? null : player.getAudioInfo().getSmallCover();
-        if (document != displayed) {
+        if (document == null) return;
+        Bitmap embedded = active == null ? null : ProfileMusicCoverHelper.getPreferredEmbeddedCover(player.getAudioInfo());
+        if (displayed == null || displayed.id != document.id) {
             displayed = document;
             title.setText(MessageObject.getMusicTitle(document, true));
             artist.setText(MessageObject.getMusicAuthor(document, true));
@@ -187,7 +252,7 @@ public final class ProfileTrackCell extends FrameLayout implements Theme.Colorab
         boolean playing = active != null && !player.isMessagePaused();
         playIcon.setPause(playing, animated);
         play.setContentDescription(getString(playing ? R.string.AccActionPause : R.string.AccActionPlay));
-        next.setVisibility(active != null && player.currentSavedMusicList.list.size() > 1 ? VISIBLE : GONE);
+        next.setVisibility(active != null && player.currentSavedMusicList != null && player.currentSavedMusicList.list.size() > 1 ? VISIBLE : GONE);
         setProgress(active == null ? 0f : active.audioProgress);
     }
 
@@ -200,12 +265,16 @@ public final class ProfileTrackCell extends FrameLayout implements Theme.Colorab
     }
 
     private void loadCover() {
-        if (embeddedCover != null) {
-            cover.setImageBitmap(embeddedCover);
+        if (!showCover) {
+            cover.setImageDrawable(null);
             return;
         }
-        TLRPC.PhotoSize thumb = FileLoader.getClosestPhotoSizeWithSize(displayed.thumbs, 120);
-        cover.setImage(ImageLocation.getForDocument(thumb, displayed), "48_48", placeholder, displayed);
+        if (placeholder == null) {
+            createPlaceholder();
+        }
+        MessageObject active = activeTrack();
+        Object parentObject = active != null ? active : displayed;
+        ProfileMusicCoverHelper.bindTrackCover(cover, displayed, parentObject, embeddedCover, placeholder);
     }
 
     @Override
@@ -213,6 +282,7 @@ public final class ProfileTrackCell extends FrameLayout implements Theme.Colorab
         super.onAttachedToWindow();
         NotificationCenter center = NotificationCenter.getInstance(account);
         for (int event : EVENTS) center.addObserver(this, event);
+        applySettings();
         updateState(false);
     }
 
@@ -227,7 +297,14 @@ public final class ProfileTrackCell extends FrameLayout implements Theme.Colorab
     public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.messagePlayingProgressDidChanged) {
             MessageObject track = activeTrack();
-            if (track != null) setProgress(track.audioProgress);
+            if (track != null) {
+                Bitmap embedded = ProfileMusicCoverHelper.getPreferredEmbeddedCover(MediaController.getInstance().getAudioInfo());
+                if (embedded != embeddedCover) {
+                    embeddedCover = embedded;
+                    loadCover();
+                }
+                setProgress(track.audioProgress);
+            }
         } else {
             updateState(true);
         }

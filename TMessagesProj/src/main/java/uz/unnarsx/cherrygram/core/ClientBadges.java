@@ -10,6 +10,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.os.SystemClock;
+import android.text.Layout;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextPaint;
@@ -37,6 +38,13 @@ import uz.unnarsx.cherrygram.chats.filters.HiddenUsers;
 
 /** Local display badges. These lists never grant client or Telegram permissions. */
 public final class ClientBadges {
+    public static final int ROLE_NONE = 0;
+    public static final int ROLE_DEVELOPER = 1;
+    public static final int ROLE_SUPPORTER = 2;
+
+    public static final int COLOR_DEVELOPER = 0xFF9255E8;
+    public static final int COLOR_SUPPORTER = 0xFFF14E98;
+
     private static final String DEVS = "adm.txt";
     private static final String SUPPORTERS = "prem.txt";
     private static final int MAX_BYTES = 128 * 1024;
@@ -163,13 +171,23 @@ public final class ClientBadges {
         });
     }
 
-    public static int color(long dialogId) {
+    public static int role(long dialogId) {
         ClientBadges badges = current;
-        if (dialogId == 0 || badges.developers.length == 0 && badges.supporters.length == 0) return 0;
-        if (HiddenUsers.mode(dialogId) != HiddenUsers.VISIBLE) return 0;
-        if (Arrays.binarySearch(badges.developers, dialogId) >= 0) return 0xFF9255E8;
-        if (Arrays.binarySearch(badges.supporters, dialogId) >= 0) return 0xFFF14E98;
+        if (dialogId == 0 || badges.developers.length == 0 && badges.supporters.length == 0) return ROLE_NONE;
+        if (HiddenUsers.mode(dialogId) != HiddenUsers.VISIBLE) return ROLE_NONE;
+        if (Arrays.binarySearch(badges.developers, dialogId) >= 0) return ROLE_DEVELOPER;
+        if (Arrays.binarySearch(badges.supporters, dialogId) >= 0) return ROLE_SUPPORTER;
+        return ROLE_NONE;
+    }
+
+    public static int colorForRole(int role) {
+        if (role == ROLE_DEVELOPER) return COLOR_DEVELOPER;
+        if (role == ROLE_SUPPORTER) return COLOR_SUPPORTER;
         return 0;
+    }
+
+    public static int color(long dialogId) {
+        return colorForRole(role(dialogId));
     }
 
     public static long peerId(TLRPC.User user, TLRPC.Chat chat) {
@@ -178,32 +196,115 @@ public final class ClientBadges {
     }
 
     public static CharSequence name(CharSequence text, long dialogId) {
-        return append(text, color(dialogId));
+        return append(text, dialogId, role(dialogId));
     }
 
     public static CharSequence ellipsize(CharSequence text, TextPaint paint, int width, long dialogId) {
-        int color = color(dialogId);
-        int reserved = color == 0 ? 0 : BadgeSpan.width(paint);
-        return append(TextUtils.ellipsize(text, paint, Math.max(0, width - reserved), TextUtils.TruncateAt.END), color);
+        int role = role(dialogId);
+        int reserved = role == ROLE_NONE ? 0 : BadgeSpan.width(paint);
+        return append(TextUtils.ellipsize(text, paint, Math.max(0, width - reserved), TextUtils.TruncateAt.END), dialogId, role);
     }
 
-    private static CharSequence append(CharSequence name, int color) {
-        if (color == 0 || TextUtils.isEmpty(name)) return name;
+    private static CharSequence append(CharSequence name, long dialogId, int role) {
+        if (role == ROLE_NONE || TextUtils.isEmpty(name)) return name;
         if (name instanceof Spanned && name.charAt(name.length() - 1) == '\uFFFC'
                 && ((Spanned) name).getSpans(name.length() - 1, name.length(), BadgeSpan.class).length != 0) return name;
         SpannableStringBuilder result = new SpannableStringBuilder(name);
         result.append('\uFFFC');
-        result.setSpan(new BadgeSpan(color), name.length(), result.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        result.setSpan(new BadgeSpan(dialogId, role), name.length(), result.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         return result;
     }
 
-    private static final class BadgeSpan extends ReplacementSpan {
+    /**
+     * Hit-tests any {@link BadgeSpan} inside the given {@link Layout} using layout-local coordinates.
+     * Returns the badge's peer dialogId, or 0 if the point is not inside a badge.
+     */
+    public static long findBadgePeerAt(Layout layout, float textX, float textY, float slop) {
+        return findBadgePeerAt(layout, textX, textY, slop, Float.POSITIVE_INFINITY);
+    }
+
+    /**
+     * Hit-tests any {@link BadgeSpan} inside the given {@link Layout} using layout-local coordinates,
+     * clamping the right hit edge to {@code maxRightX} so adjacent clickable icons keep their touch area.
+     */
+    public static long findBadgePeerAt(Layout layout, float textX, float textY, float slop, float maxRightX) {
+        if (layout == null) return 0;
+        CharSequence text = layout.getText();
+        if (!(text instanceof Spanned)) return 0;
+        Spanned spanned = (Spanned) text;
+        BadgeSpan[] spans = spanned.getSpans(0, spanned.length(), BadgeSpan.class);
+        if (spans == null || spans.length == 0) return 0;
+        RectF bounds = new RectF();
+        for (int i = spans.length - 1; i >= 0; i--) {
+            BadgeSpan span = spans[i];
+            if (getBadgeBounds(layout, spanned, span, bounds)) {
+                bounds.inset(-slop, -slop);
+                if (bounds.right > maxRightX) {
+                    bounds.right = maxRightX;
+                }
+                if (bounds.contains(textX, textY)) {
+                    return span.dialogId;
+                }
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * Returns the peer dialogId of the last {@link BadgeSpan} in {@code text}, or 0 if none is present.
+     */
+    public static long findBadgePeerId(CharSequence text) {
+        if (!(text instanceof Spanned)) return 0;
+        Spanned spanned = (Spanned) text;
+        BadgeSpan[] spans = spanned.getSpans(0, spanned.length(), BadgeSpan.class);
+        if (spans == null || spans.length == 0) return 0;
+        return spans[spans.length - 1].dialogId;
+    }
+
+    public static boolean getBadgeBounds(Layout layout, Spanned spanned, BadgeSpan span, RectF out) {
+        if (layout == null || spanned == null || span == null || out == null) return false;
+        CharSequence text = layout.getText();
+        if (text == null) return false;
+        int start = spanned.getSpanStart(span);
+        int end = spanned.getSpanEnd(span);
+        if (start < 0 || start >= text.length()) return false;
+        int line = layout.getLineForOffset(start);
+        int top = layout.getLineTop(line);
+        int bottom = layout.getLineBottom(line);
+        float w = BadgeSpan.width(layout.getPaint());
+        float x1 = layout.getPrimaryHorizontal(start);
+        if (end > start && end <= text.length() && layout.getLineForOffset(Math.min(end, text.length() - 1)) == line) {
+            float x2 = layout.getPrimaryHorizontal(end);
+            if (Math.abs(x2 - x1) >= w * 0.5f) {
+                out.set(Math.min(x1, x2), top, Math.max(x1, x2), bottom);
+                return true;
+            }
+        }
+        if (layout.isRtlCharAt(start)) {
+            out.set(x1 - w, top, x1, bottom);
+        } else {
+            out.set(x1, top, x1 + w, bottom);
+        }
+        return true;
+    }
+
+    public interface OnBadgeClickListener {
+        void onBadgeClick(long dialogId);
+    }
+
+    public static final class BadgeSpan extends ReplacementSpan {
         private static final Bitmap LOGO = BitmapFactory.decodeResource(ApplicationLoader.applicationContext.getResources(), R.drawable.cgnb_foreground);
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final RectF target = new RectF();
+        public final long dialogId;
+        public final int role;
+        public final int color;
 
-        BadgeSpan(int color) {
-            fill.setColor(color);
+        BadgeSpan(long dialogId, int role) {
+            this.dialogId = dialogId;
+            this.role = role;
+            this.color = colorForRole(role);
+            fill.setColor(this.color);
         }
 
         static int width(Paint paint) {

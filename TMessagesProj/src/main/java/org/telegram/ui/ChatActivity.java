@@ -390,6 +390,7 @@ import uz.unnarsx.cherrygram.chats.ui.MessageMenuLayout;
 import uz.unnarsx.cherrygram.chats.ui.MessageMenuReactionsGlass;
 import uz.unnarsx.cherrygram.core.CGFeatureHooks;
 import uz.unnarsx.cherrygram.core.CGBiometricPrompt;
+import uz.unnarsx.cherrygram.core.ClientBadgeInfoSheet;
 import uz.unnarsx.cherrygram.chats.helpers.ChatSearchLocalFilter;
 import uz.unnarsx.cherrygram.chats.helpers.ChatsHelper2;
 import uz.unnarsx.cherrygram.core.CherrygramLogger;
@@ -42436,24 +42437,17 @@ public class ChatActivity extends BaseFragment implements
         }
 
         @Override
+        public void didPressClientBadge(ChatMessageCell cell, long dialogId) {
+            ClientBadgeInfoSheet.show(ChatActivity.this, dialogId);
+        }
+
+        @Override
         public void didPressUserStatus(ChatMessageCell cell, TLRPC.User user, TLRPC.Document document, String giftSlug) {
             if (cell == null) {
                 return;
             }
             if (document != null && (document.id == Constants.CHERRY_EMOJI_ID_VERIFIED || document.id == Constants.CHERRY_EMOJI_ID_VERIFIED_BRA)) {
-                SpannableStringBuilder stringBuilder = new SpannableStringBuilder(
-                        AndroidUtilities.replaceTags(
-                                LocaleController.formatString(R.string.DP_Donate_Bulletin, UserObject.getUserName(user))
-                        )
-                );
-
-                BulletinFactory.of(ChatActivity.this).createDonatesBulletin(
-                        document,
-                        stringBuilder,
-                        LocaleController.getString(R.string.LearnMore),
-                        Bulletin.DURATION_PROLONG,
-                        () -> CherrygramPreferencesNavigator.INSTANCE.createDonate(ChatActivity.this)
-                ).show();
+                ClientBadgeInfoSheet.showForCherrygramStatus(ChatActivity.this, user, document);
                 return;
             }
             if (!TextUtils.isEmpty(giftSlug)) {

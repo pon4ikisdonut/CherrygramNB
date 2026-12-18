@@ -40,6 +40,7 @@ object MainTabsManager {
     }
 
     data class Tab(
+        @JvmField
         var type: TabType,
 
         @JvmField
@@ -56,28 +57,50 @@ object MainTabsManager {
         }
     }
 
-    fun getAllTabs(): List<Tab> {
-        return loadTabs()
+    @JvmOverloads
+    fun getAllTabs(currentAccount: Int = UserConfig.selectedAccount): List<Tab> {
+        return loadTabs(currentAccount)
+    }
+
+    @JvmStatic
+    @JvmOverloads
+    fun isNewsAllowed(currentAccount: Int = UserConfig.selectedAccount): Boolean {
+        return MessagesController.getInstance(currentAccount).newsFeedAllowed()
+    }
+
+    @JvmStatic
+    fun getTitleRes(type: TabType): Int {
+        return when (type) {
+            TabType.CHATS -> R.string.MainTabsChats
+            TabType.CONTACTS -> R.string.MainTabsContacts
+            TabType.CALLS -> R.string.Calls
+            TabType.NEWS -> R.string.NewsTitle
+            TabType.SETTINGS -> R.string.Settings
+            TabType.PROFILE -> R.string.MainTabsProfile
+            TabType.SEARCH -> R.string.Search
+        }
     }
 
     @JvmOverloads
     fun getEnabledTabTypes(currentAccount: Int = UserConfig.selectedAccount): List<TabType> {
-        val newsAllowed = MessagesController.getInstance(currentAccount).newsFeedAllowed()
-        return getEnabledTabs().map { it.type }.filter { it != TabType.NEWS || newsAllowed }
+        val newsAllowed = isNewsAllowed(currentAccount)
+        return getEnabledTabs(includeSearch = false).map { it.type }.filter { it != TabType.NEWS || newsAllowed }
     }
 
-    private const val DEFAULT_ORDER = "SETTINGS,CHATS,PROFILE,!CONTACTS,!CALLS,SEARCH"
+    const val DEFAULT_ORDER = "SETTINGS,CHATS,!PROFILE,!CONTACTS,!CALLS,!NEWS,SEARCH"
 
-    private fun loadTabs(): MutableList<Tab> {
+    private fun loadTabs(currentAccount: Int = UserConfig.selectedAccount): MutableList<Tab> {
         val allPossibleTypes = TabType.entries.toMutableList()
         val value = CherrygramAppearanceConfig.mainTabsOrder ?: DEFAULT_ORDER
 
         val result = mutableListOf<Tab>()
 
         for (p in value.split(",")) {
-            val disabled = p.startsWith("!")
+            val token = p.trim()
+            if (token.isEmpty()) continue
+            val disabled = token.startsWith("!")
             val type = try {
-                TabType.valueOf(if (disabled) p.substring(1) else p)
+                TabType.valueOf(if (disabled) token.substring(1) else token)
             } catch (_: Exception) {
                 continue
             }
@@ -87,10 +110,10 @@ object MainTabsManager {
 
         for (newType in allPossibleTypes) {
             if (newType == TabType.SEARCH) {
-                result.add(Tab(newType, true))
+                result.add(Tab(newType, CherrygramAppearanceConfig.showSearchInTabs))
             } else {
                 val searchIndex = result.indexOfFirst { it.type == TabType.SEARCH }
-                val enabled = newType == TabType.NEWS && UserConfig.getInstance(UserConfig.selectedAccount).isPremium
+                val enabled = newType == TabType.CHATS || (newType == TabType.NEWS && isNewsAllowed(currentAccount))
                 result.add(if (searchIndex == -1) result.size else searchIndex, Tab(newType, enabled))
             }
         }
@@ -136,7 +159,7 @@ object MainTabsManager {
             )
 
             TabType.SETTINGS -> {
-                if (!hasTab(TabType.PROFILE) && !fromSettings) {
+                if (!hasTab(TabType.PROFILE, currentAccount) && !fromSettings) {
                     GlassTabView.createAvatar(
                         context,
                         resourceProvider,
@@ -179,23 +202,29 @@ object MainTabsManager {
         }
     }
 
-    fun getPosition(type: TabType): Int {
-        val tabs = getEnabledTabs()
+    @JvmOverloads
+    fun getPosition(type: TabType, currentAccount: Int = UserConfig.selectedAccount): Int {
+        val tabs = getEnabledTabTypes(currentAccount)
         for (i in tabs.indices) {
-            if (tabs[i].type == type) {
+            if (tabs[i] == type) {
                 return i
             }
         }
         return -1
     }
 
-    fun hasTab(type: TabType): Boolean {
-        return getPosition(type) != -1
+    @JvmOverloads
+    fun hasTab(type: TabType, currentAccount: Int = UserConfig.selectedAccount): Boolean {
+        return getPosition(type, currentAccount) != -1
     }
 
     fun saveTabs(tabs: List<Tab>) {
         val order = tabs.map { tab ->
-            val prefix = if (tab.enabled) "" else "!"
+            val enabled = tab.enabled || tab.type == TabType.CHATS
+            if (tab.type == TabType.SEARCH) {
+                CherrygramAppearanceConfig.showSearchInTabs = enabled
+            }
+            val prefix = if (enabled) "" else "!"
             "$prefix${tab.type.name}"
         }
         CherrygramAppearanceConfig.mainTabsOrder = order.joinToString(",")

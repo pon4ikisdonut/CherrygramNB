@@ -619,7 +619,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     /** [NEWS-SETTINGS] A long press on News opens its settings, through the feed when it is open (it follows a change). */
     private boolean openNewsSettings(View anchor) {
-        if (getContext() == null || getParentActivity() == null || !newsTabShown) return false;
+        if (getContext() == null || getParentActivity() == null || !getMessagesController().newsFeedAllowed()) return false;
         anchor.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS, android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
         for (int a = 0, N = fragmentsArr.size(); a < N; a++) {
             final BaseFragment fragment = fragmentsArr.valueAt(a).fragment;
@@ -1328,7 +1328,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             return;
         }
         final int currentPosition = viewPager.getCurrentPosition();
-        if (!newTabTypes.contains(getTabTypes().get(currentPosition))) {
+        final List<MainTabsManager.TabType> oldTabTypes = getTabTypes();
+        if (currentPosition >= 0 && currentPosition < oldTabTypes.size() && currentPosition < replaceFragmentAtPosition.length && !newTabTypes.contains(oldTabTypes.get(currentPosition))) {
             replaceFragmentAtPosition[currentPosition] = true;
             optionalTabsPending = true;
             checkReplacedFragments(false);
@@ -1341,6 +1342,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             updateTabs();
             selectTab(newPosition, false);
             checkContactsTabBadge();
+            checkUnreadCount(false);
         }
     }
 
@@ -1738,13 +1740,21 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final SparseArray<FragmentState> states = fragmentsArr.clone();
         fragmentsArr.clear();
         for (int a = 0; a < states.size(); a++) {
-            fragmentsArr.put(newTabTypes.indexOf(oldTabTypes.get(states.keyAt(a))), states.valueAt(a));
+            final int oldKey = states.keyAt(a);
+            if (oldKey < 0 || oldKey >= oldTabTypes.size()) {
+                continue;
+            }
+            final int newKey = newTabTypes.indexOf(oldTabTypes.get(oldKey));
+            if (newKey >= 0) {
+                fragmentsArr.put(newKey, states.valueAt(a));
+            }
         }
         Arrays.fill(replaceFragmentAtPosition, false);
         appliedTabTypes = newTabTypes;
 
         final int newPosition = position >= 0 && position < oldTabTypes.size() ? newTabTypes.indexOf(oldTabTypes.get(position)) : -1;
-        return newPosition != -1 ? newPosition : newTabTypes.indexOf(MainTabsManager.TabType.CHATS);
+        final int chatsIndex = newTabTypes.indexOf(MainTabsManager.TabType.CHATS);
+        return newPosition != -1 ? newPosition : (chatsIndex != -1 ? chatsIndex : 0);
     }
 
     private float getAlphaInContentView(View view) {
@@ -1765,6 +1775,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     private void updateTabs() {
         if (tabsView == null) return;
+        tabsView.clearTabsToIgnoreClick();
 
         List<MainTabsManager.TabType> tabTypes = getTabTypes();
         tabs = new GlassTabView[tabTypes.size()];
@@ -1845,6 +1856,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                     break;
                 case CALLS:
                     view.setOnLongClickListener(this::openCallsSelector);
+                    break;
+                case NEWS:
+                    view.setOnLongClickListener(this::openNewsSettings);
                     break;
             }
 
